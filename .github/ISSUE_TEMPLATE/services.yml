@@ -1,0 +1,34 @@
+name: Services enquiry
+description: Ask about integration work, a dialect review or a support plan.
+title: "[Services] "
+labels: ["services"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for your interest. This issue is public, so keep confidential details
+        out of it; say if you would like to continue privately and we will arrange it.
+  - type: dropdown
+    id: package
+    attributes:
+      label: What are you interested in?
+      options:
+        - Dialect review and CI setup
+        - End-to-end integration
+        - Support plan
+        - Enterprise / self-hosted
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: stack
+    attributes:
+      label: Your stack
+      description: Autopilot (ArduPilot / PX4 / other), ground station, SDKs, companion computer, links.
+  - type: textarea
+    id: goal
+    attributes:
+      label: What do you need?
+      description: The messages or data involved, and any deadline.
+    validations:
+      required: true

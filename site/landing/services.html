@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAVForge services: custom MAVLink integration, reviews and support</title>
+<meta name="description" content="Fixed-price help with custom MAVLink messages: dialect review and CI setup, end-to-end integration into ArduPilot or PX4, ground stations and SDKs, and support plans.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1l7 7-7 7-7-7z' fill='%232f6fde'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="./"><span class="logo" aria-hidden="true">◆</span> MAVForge</a>
+  <nav>
+    <a href="./#features">Features</a>
+    <a href="tutorials/ardupilot-mission-planner.html">Tutorial</a>
+    <a href="services.html" aria-current="page">Services</a>
+    <a href="https://github.com/arnavV456/mavforge">GitHub</a>
+    <a class="btn small" href="studio/">Open studio</a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero">
+    <h1>Get your custom MAVLink messages working end to end</h1>
+    <p class="lead">MAVForge is free and open source. If you would rather have someone who knows it
+      inside out do the work, these fixed-price packages cover the common cases: from checking an
+      existing dialect to delivering a message that works in your firmware, ground station and SDK.</p>
+    <div class="cta">
+      <a class="btn" href="https://github.com/arnavV456/mavforge/issues/new?template=services.yml">Ask about a project</a>
+      <a class="btn ghost" href="#packages">See packages</a>
+    </div>
+  </section>
+
+  <section id="packages">
+    <h2>Packages</h2>
+    <div class="grid pricing">
+      <article>
+        <h3>Dialect review and CI setup</h3>
+        <p class="price">$750 <span>fixed</span></p>
+        <ul>
+          <li>Review of your dialect(s) against every upstream dialect: id and name clashes, ids in allocated blocks, wire-compatibility risks.</li>
+          <li><code>mavforge check</code> running in your CI, so breaking changes are caught in pull requests.</li>
+          <li>A short written report with fixes.</li>
+        </ul>
+        <p class="muted">Typically 2–3 days.</p>
+      </article>
+      <article class="featured">
+        <h3>End-to-end integration</h3>
+        <p class="price">from $2,500 <span>fixed per project</span></p>
+        <ul>
+          <li>Messages designed (or tidied up) and given safe ids.</li>
+          <li>Built into your ArduPilot or PX4 firmware, sent and received from Lua or C++.</li>
+          <li>Visible in Mission Planner or QGroundControl, and usable from MAVSDK or pymavlink.</li>
+          <li>Tested in simulation, with CI checks and handover notes.</li>
+        </ul>
+        <p class="muted">Typically 1–2 weeks. Price depends on the number of messages and components.</p>
+      </article>
+      <article>
+        <h3>Support plan</h3>
+        <p class="price">from $5,000 <span>per year</span></p>
+        <ul>
+          <li>Priority fixes and questions answered within two working days.</li>
+          <li>Kits kept working as ArduPilot, PX4, MAVSDK and ground stations change.</li>
+          <li>Review of your dialect changes before they ship.</li>
+        </ul>
+        <p class="muted">For teams that depend on MAVForge in production.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="split">
+    <div>
+      <h2>Enterprise and air-gapped teams</h2>
+      <p>Coming next: a self-hosted dialect registry with an id ledger, review workflow, audit trail and
+        signing-key management, installable without internet access. If your organization needs this,
+        get in touch now: early users shape what it does.</p>
+    </div>
+    <div>
+      <h2>How it works</h2>
+      <ol class="steps">
+        <li>Open an enquiry describing your stack and what you need.</li>
+        <li>We agree scope and a fixed price before any work starts.</li>
+        <li>You get working code in your repositories, tested in simulation, plus notes.</li>
+      </ol>
+    </div>
+  </section>
+
+  <section>
+    <h2>Questions</h2>
+    <dl class="faq">
+      <dt>Do I need to buy anything to use MAVForge?</dt>
+      <dd>No. The studio, CLI, kits and GitHub Action are Apache-2.0 and free, including for commercial use.</dd>
+      <dt>Who owns the work?</dt>
+      <dd>You do. Everything delivered goes into your repositories under your license.</dd>
+      <dt>Can you work under an NDA?</dt>
+      <dd>Yes. Say so in the enquiry and keep confidential details out of the public issue.</dd>
+    </dl>
+  </section>
+</main>
+
+<footer>
+  <p>MAVForge is open source under the Apache-2.0 license.
+    <a href="https://github.com/arnavV456/mavforge">Source</a> ·
+    <a href="https://github.com/arnavV456/mavforge/issues">Issues</a></p>
+  <p class="muted">MAVLink is a protocol of the Dronecode Foundation. MAVForge is an independent project.</p>
+</footer>
+</body>
+</html>

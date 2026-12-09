@@ -17,7 +17,8 @@
   <nav>
     <a href="#features">Features</a>
     <a href="#ci">CI</a>
-    <a href="#install">Install</a>
+    <a href="tutorials/ardupilot-mission-planner.html">Tutorial</a>
+    <a href="services.html">Services</a>
     <a href="https://github.com/arnavV456/mavforge">GitHub</a>
     <a class="btn small" href="studio/">Open studio</a>
   </nav>
@@ -111,7 +112,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0}
-      - uses: arnavV456/mavforge@main
+      - uses: arnavV456/mavforge@v0.2.0
         with:
           paths: message_definitions</code></pre>
   </section>
@@ -141,9 +142,24 @@ jobs:
     </ul>
   </section>
 
+  <section class="split">
+    <div>
+      <h2>New to custom messages?</h2>
+      <p>Follow the tutorial: define a message, build it into ArduPilot, send it from a Lua script
+        in the simulator and watch it live in Mission Planner.</p>
+      <a class="btn ghost" href="tutorials/ardupilot-mission-planner.html">Read the tutorial</a>
+    </div>
+    <div>
+      <h2>Want it done for you?</h2>
+      <p>Fixed-price dialect reviews, end-to-end integration into your firmware and ground station,
+        and support plans for teams that depend on MAVForge.</p>
+      <a class="btn ghost" href="services.html">See services</a>
+    </div>
+  </section>
+
   <section id="install">
     <h2>Install the CLI and local studio</h2>
-    <pre><code>pip install "mavforge[web] @ git+https://github.com/arnavV456/mavforge"
+    <pre><code>pip install "mavforge[web] @ git+https://github.com/arnavV456/mavforge@v0.2.0"
 mavforge fetch-definitions      # upstream common.xml etc.
 mavforge serve                  # studio at http://127.0.0.1:8000
 mavforge check message_definitions --against origin/main</code></pre>

@@ -60,6 +60,58 @@ def studio(out: Path, definitions: Path, pyodide: Path) -> None:
         shutil.copy(pyodide / f, out / "pyodide" / f)
 
 
+ARTICLE = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title} | MAVForge</title>
+<meta name="description" content="{description}">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1l7 7-7 7-7-7z' fill='%232f6fde'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="../"><span class="logo" aria-hidden="true">&#9670;</span> MAVForge</a>
+  <nav>
+    <a href="../#features">Features</a>
+    <a href="ardupilot-mission-planner.html">Tutorial</a>
+    <a href="../services.html">Services</a>
+    <a href="https://github.com/arnavV456/mavforge">GitHub</a>
+    <a class="btn small" href="../studio/">Open studio</a>
+  </nav>
+</header>
+<main class="article">
+{body}
+</main>
+<footer>
+  <p>MAVForge is open source under the Apache-2.0 license.
+    <a href="https://github.com/arnavV456/mavforge">Source</a> &middot;
+    <a href="https://github.com/arnavV456/mavforge/edit/main/{source}">Edit this page</a></p>
+</footer>
+</body>
+</html>
+"""
+
+
+def tutorials(out: Path) -> None:
+    """Render docs/tutorials/*.md to <out>/tutorials/*.html."""
+    import html
+
+    import markdown
+    src_dir = ROOT / "docs" / "tutorials"
+    dest = out / "tutorials"
+    dest.mkdir(parents=True, exist_ok=True)
+    for md in sorted(src_dir.glob("*.md")):
+        text = md.read_text()
+        title = text.splitlines()[0].lstrip("# ").strip()
+        first_para = next((p for p in text.split("\n\n")[1:] if p and not p.startswith(("#", "```", "|", ">", "-", "*"))), "")
+        body = markdown.markdown(text, extensions=["fenced_code", "tables"], output_format="html5")
+        (dest / (md.stem + ".html")).write_text(ARTICLE.format(
+            title=html.escape(title), description=html.escape(" ".join(first_para.split()).split(". ")[0].rstrip(".") + ".", quote=True),
+            body=body, source=md.relative_to(ROOT).as_posix()))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="_site")
@@ -73,6 +125,7 @@ def main() -> None:
     for img in ("studio.png",):
         shutil.copy(ROOT / "docs" / img, out / img)
     studio(out / "studio", Path(a.definitions), Path(a.pyodide))
+    tutorials(out)
     (out / ".nojekyll").write_text("")
     print(f"site written to {out}")
 

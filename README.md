@@ -2,7 +2,7 @@
 
 **Design, validate, simulate and generate custom MAVLink messages: no hand-written XML.**
 
-![MAVForge studio](docs/studio.png)
+![MAVForge studio](https://raw.githubusercontent.com/arnavV456/mavforge/main/docs/studio.png)
 
 Adding a custom MAVLink message usually means editing XML by hand, checking
 IDs against every dialect you might meet, running `mavgen`, and then wiring the
@@ -37,10 +37,13 @@ the studio runs Python in the page via WebAssembly, so your dialect is never upl
 ## Quick start
 
 ```bash
-pip install -e ".[web]"          # Python 3.10+
+pip install "mavforge[web]"      # Python 3.10+  (from source: pip install -e ".[web]")
 mavforge fetch-definitions       # downloads upstream common.xml etc. (~1 s)
 mavforge serve                   # http://127.0.0.1:8000
 ```
+
+New to custom messages? Follow the tutorial:
+[a custom MAVLink message in ArduPilot and Mission Planner](https://arnavv456.github.io/mavforge/tutorials/ardupilot-mission-planner.html).
 
 CLI examples:
 
@@ -85,7 +88,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0}
-      - uses: arnavV456/mavforge@main
+      - uses: arnavV456/mavforge@v0.2.0
         with:
           paths: message_definitions
           # allow-breaking: true     # report breaking changes as warnings
@@ -101,7 +104,7 @@ pre-commit:
 ```yaml
 repos:
   - repo: https://github.com/arnavV456/mavforge
-    rev: main
+    rev: v0.2.0
     hooks:
       - id: mavforge-check      # validate
       - id: mavforge-compat     # validate + compare with HEAD
@@ -109,7 +112,7 @@ repos:
 
 ## QGroundControl
 
-![Generated QGC panel](docs/qgc-panel.png)
+![Generated QGC panel](https://raw.githubusercontent.com/arnavV456/mavforge/main/docs/qgc-panel.png)
 
 `mavforge qgc` writes a QGroundControl custom-build overlay:
 
@@ -269,7 +272,7 @@ python -m http.server -d _site 8080
 
 ## License
 
-MAVForge is licensed under the [Apache License 2.0](LICENSE).
+MAVForge is licensed under the [Apache License 2.0](https://github.com/arnavV456/mavforge/blob/main/LICENSE).
 
 Code that MAVForge generates for you (headers, kits, docs, bundles) belongs to you
 and can be used under any license. The MAVLink headers produced through `mavgen`

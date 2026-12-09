@@ -4,20 +4,36 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mavforge"
-version = "0.1.0"
-description = "Design, validate, simulate and generate custom MAVLink messages."
+version = "0.2.0"
+description = "Design, validate, simulate and ship custom MAVLink messages: CI checks and kits for ArduPilot, PX4, MAVSDK, QGroundControl, Mission Planner and Wireshark."
 readme = "README.md"
 license = {text = "Apache-2.0"}
+authors = [{name = "Arnav Verma"}]
+keywords = ["mavlink", "drone", "uav", "ardupilot", "px4", "qgroundcontrol", "mission-planner", "mavsdk", "protocol", "codegen"]
 classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
   "License :: OSI Approved :: Apache Software License",
+  "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Topic :: Scientific/Engineering",
   "Topic :: Software Development :: Code Generators",
+  "Topic :: System :: Networking",
 ]
+
 requires-python = ">=3.10"
 dependencies = [
   "pymavlink>=2.4.40",
   "lxml>=4.9",
 ]
+
+[project.urls]
+Homepage = "https://arnavv456.github.io/mavforge/"
+Studio = "https://arnavv456.github.io/mavforge/studio/"
+Source = "https://github.com/arnavV456/mavforge"
+Issues = "https://github.com/arnavV456/mavforge/issues"
+Changelog = "https://github.com/arnavV456/mavforge/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 web = ["fastapi>=0.110", "uvicorn>=0.27"]
