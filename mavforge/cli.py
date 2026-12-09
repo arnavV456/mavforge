@@ -185,10 +185,20 @@ def cmd_mavsdk(a):
     _write_kit(mavsdk.kit(_load(a.file)), Path(a.output))
 
 
+def cmd_qgc(a):
+    from .integrations import qgc
+    d = _load(a.file)
+    out = Path(a.output)
+    _write_kit(qgc.kit(d, Registry()), out)
+    (out / "setup_qgc.sh").chmod(0o755)
+    for c in qgc.upstream_conflicts(d, Registry()):
+        print(_c("warning", f"warning: {c} (QGC builds all.xml, so this will not compile)"))
+
+
 def cmd_bundle(a):
     from .bundle import build_bundle
     d = _load(a.file)
-    data = build_bundle(d, Registry(), a.lang or ["C", "Python"])
+    data = build_bundle(d, Registry(), a.lang or ["C", "Python"], include_qgc=not a.no_qgc)
     out = Path(a.output or f"{d.name}.zip")
     out.write_bytes(data)
     print(f"Wrote {out} ({len(data) // 1024} KiB)")
@@ -261,8 +271,12 @@ def main(argv: list[str] | None = None) -> None:
     s = sub.add_parser("mavsdk", help="write a typed MAVSDK (MavlinkDirect) client")
     s.add_argument("file"); s.add_argument("-o", "--output", default="mavsdk_kit"); s.set_defaults(fn=cmd_mavsdk)
 
+    s = sub.add_parser("qgc", help="write a QGroundControl kit (fact groups + Fly View panel)")
+    s.add_argument("file"); s.add_argument("-o", "--output", default="qgc_kit"); s.set_defaults(fn=cmd_qgc)
+
     s = sub.add_parser("bundle", help="export dialect + code + docs + kits as a zip")
     s.add_argument("file"); s.add_argument("--lang", action="append"); s.add_argument("-o", "--output")
+    s.add_argument("--no-qgc", action="store_true", help="leave out the QGroundControl kit")
     s.set_defaults(fn=cmd_bundle)
 
     s = sub.add_parser("suggest-id", help="suggest free message ids")

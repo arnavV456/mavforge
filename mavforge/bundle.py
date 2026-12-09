@@ -11,7 +11,7 @@ from pathlib import Path
 from . import docs
 from .codec import sample_values
 from .codegen import generate
-from .integrations import mavsdk, px4
+from .integrations import mavsdk, px4, qgc
 from .integrations.common import sendable_fields
 from .model import Dialect
 from .registry import Registry
@@ -89,6 +89,7 @@ Generated with MAVForge. Everything here derives from
 | `docs/{d.name}.md` / `.html` | Message reference, wire layout, example packets |
 | `integrations/px4/` | uORB messages, MAVLink streams, receiver handlers, step-by-step guide |
 | `integrations/mavsdk/` | Typed C++ client over MAVSDK `MavlinkDirect` |
+| `integrations/qgc/` | QGroundControl overlay: fact groups, Fly View panel, `setup_qgc.sh` |
 | `examples/send.py` | pymavlink sender |
 | `.github/workflows/validate.yml` | CI: regenerates with mavgen on every push |
 
@@ -101,12 +102,15 @@ mavforge generate definitions/{d.name}.xml --lang C --lang Python -o generated
 
 
 def build_bundle(d: Dialect, registry: Registry | None, languages: list[str],
-                 include_px4: bool = True, include_mavsdk: bool = True) -> bytes:
+                 include_px4: bool = True, include_mavsdk: bool = True, include_qgc: bool = True) -> bytes:
     buf = io.BytesIO()
     root = d.name
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        def put(path: str, text: str) -> None:
-            z.writestr(f"{root}/{path}", text)
+        def put(path: str, text: str, mode: int = 0o644) -> None:
+            info = zipfile.ZipInfo(f"{root}/{path}")
+            info.external_attr = (0o100000 | mode) << 16
+            info.compress_type = zipfile.ZIP_DEFLATED
+            z.writestr(info, text)
 
         put(f"definitions/{d.name}.xml", to_xml(d))
         put("mavforge.json", json.dumps(d.to_dict(), indent=2))
@@ -122,6 +126,9 @@ def build_bundle(d: Dialect, registry: Registry | None, languages: list[str],
         if include_mavsdk:
             for p, t in mavsdk.kit(d).items():
                 put(f"integrations/mavsdk/{p}", t)
+        if include_qgc:
+            for p, t in qgc.kit(d, registry).items():
+                put(f"integrations/qgc/{p}", t, 0o755 if p.endswith(".sh") else 0o644)
         if languages:
             with tempfile.TemporaryDirectory() as tmp:
                 generate(d, registry, languages, Path(tmp))

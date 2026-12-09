@@ -1,0 +1,4 @@
+// Qt < 6.5 lacks QApplicationStatic; same declaration shape for compile checks.
+#pragma once
+#include <QtCore/QGlobalStatic>
+#define Q_APPLICATION_STATIC(TYPE, NAME, ...) Q_GLOBAL_STATIC(TYPE, NAME __VA_OPT__(,) __VA_ARGS__)

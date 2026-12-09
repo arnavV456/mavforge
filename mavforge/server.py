@@ -71,6 +71,7 @@ class GenerateBody(DialectBody):
     languages: list[str] = PField(default_factory=lambda: ["C", "Python"])
     px4: bool = True
     mavsdk: bool = True
+    qgc: bool = True
 
 
 def _dialect(d: dict[str, Any]) -> Dialect:
@@ -233,7 +234,7 @@ def api_generate(body: GenerateBody):
     if errors:
         raise HTTPException(400, "Fix validation errors first: " + "; ".join(x.message for x in errors[:5]))
     try:
-        data = build_bundle(d, registry, body.languages, body.px4, body.mavsdk)
+        data = build_bundle(d, registry, body.languages, body.px4, body.mavsdk, body.qgc)
     except CodegenError as e:
         raise HTTPException(400, f"{e}\n{e.log}")
     return Response(data, media_type="application/zip",

@@ -23,6 +23,7 @@ from one project file, with a web studio and a CLI.
 | Dialect manager: merge files, report duplicate IDs, names and enum clashes | ✓ | `merge` |
 | PX4 kit: uORB `.msg`, `MavlinkStream` class, receiver handler, step-by-step guide | ✓ | `px4` |
 | MAVSDK kit: typed C++ client over `MavlinkDirect` (runtime XML, so no MAVSDK rebuild) | ✓ | `mavsdk` |
+| QGroundControl kit: Fly View panel with live values and sparklines, per-message fact groups, `setup_qgc.sh` to build QGC with the dialect | ✓ | `qgc` |
 | Project bundle: everything above plus README, pymavlink example and a GitHub Actions check | ✓ | `bundle` |
 
 ## Quick start
@@ -46,11 +47,31 @@ mavforge diff old.xml new.xml                        # exit 1 if breaking
 mavforge merge company.xml camera.xml -o merged.xml
 mavforge px4 examples/drone_health.xml -o px4_kit
 mavforge mavsdk examples/drone_health.xml -o mavsdk_kit
+mavforge qgc examples/drone_health.xml -o qgc_kit   # then: qgc_kit/setup_qgc.sh /path/to/qgroundcontrol
 mavforge bundle examples/drone_health.xml --lang C --lang Python
 ```
 
 Definitions are looked up in `~/.cache/mavforge/message_definitions/v1.0`, or
 in `$MAVFORGE_DEFINITIONS` if set.
+
+## QGroundControl
+
+![Generated QGC panel](docs/qgc-panel.png)
+
+`mavforge qgc` writes a QGroundControl custom-build overlay:
+
+- one QGC `FactGroup` per message (JSON metadata gives units, decimals and enum names);
+- a `QGCCorePlugin` subclass that feeds them from `mavlinkMessage()` and exposes
+  `QGroundControl.corePlugin.mavforgeFactGroup(vehicle)` to QML;
+- `FlyViewCustomLayer.qml`: a collapsible Fly View panel with values and sparklines
+  (arrays as one row, timestamps and bitmasks without charts, scrolls when long);
+- `setup_qgc.sh`: clones mavlink at the commit QGC pins, adds the dialect to `all.xml`
+  (QGC compiles `all`), copies the overlay into QGC and prints the CMake flags.
+
+Once QGC is built with the dialect, its MAVLink Inspector also lists and charts the
+messages. QGC compiles every upstream dialect, so an id or name that is only an
+upstream *warning* in `mavforge validate` will break the QGC build; the kit README
+lists any such clash.
 
 ## How it is checked
 
@@ -66,6 +87,10 @@ against itself:
   C headers, and its output bytes are compared with the simulator's.
 - The generated MAVSDK client compiles with `-Wall -Wextra` against stub
   headers that mirror MAVSDK v3's `MavlinkDirect` API.
+- The generated QGC C++ (and its `moc` output) compiles with `-Werror` against stub
+  headers mirroring QGC master's `FactGroup`/`QGCCorePlugin` API, and the QML panel is
+  loaded in a real Qt Quick runtime against mock `QGroundControl` modules, failing on
+  any QML warning. `setup_qgc.sh` is run end to end against a fake QGC checkout.
 
 ```bash
 pip install -e ".[dev]" && pytest
@@ -87,7 +112,7 @@ mavforge/
   merge.py       dialect manager
   docs.py        Markdown / HTML docs
   codegen.py     drives pymavlink's mavgen
-  integrations/  px4.py, mavsdk.py
+  integrations/  px4.py, mavsdk.py, qgc.py
   bundle.py      zip export
   cli.py         `mavforge` command
   server.py      FastAPI backend (stateless; the browser holds the project)
@@ -105,7 +130,6 @@ mavforge/
 
 ## Roadmap
 
-- QGroundControl plugin/widget generator
 - ArduPilot integration kit
 - Visual protocol-flow designer
 - Live packet viewer (UDP/serial) using the dialect

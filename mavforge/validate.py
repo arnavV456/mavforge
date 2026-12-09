@@ -251,6 +251,7 @@ def validate(d: Dialect, registry: Registry | None = None) -> list[Diagnostic]:
     inc_by_id = registry.messages_by_id(included) if included else {}
     inc_by_name = registry.messages_by_name(included) if included else {}
     all_by_id = registry.messages_by_id() if registry and registry.available else {}
+    all_by_name = registry.messages_by_name() if registry and registry.available else {}
     included_names = {x.name for x in included}
 
     ids: dict[int, str] = {}
@@ -272,7 +273,14 @@ def validate(d: Dialect, registry: Registry | None = None) -> list[Diagnostic]:
             if others:
                 who = ", ".join(f"{n} ({dn}.xml)" for dn, n in others)
                 ctx.add("warning", "MSG_ID_UPSTREAM", f"{m.name}: id {m.id} is used upstream by {who}", p,
-                        "Not a conflict today, but it will be if those dialects are ever combined with yours.")
+                        "Not a conflict for your includes, but tools that compile every dialect "
+                        "(QGroundControl builds all.xml) will reject it. Pick another id.")
+        if m.name in all_by_name and m.name not in inc_by_name:
+            others = [dn for dn, _ in all_by_name[m.name] if dn not in included_names and dn != d.name]
+            if others:
+                ctx.add("warning", "MSG_NAME_UPSTREAM", f"{m.name}: the name is used upstream by "
+                        + ", ".join(f"{dn}.xml" for dn in others), p,
+                        "Tools that compile every dialect (QGroundControl builds all.xml) will reject it.")
         if m.name in inc_by_name:
             ctx.add("error", "MSG_NAME_CONFLICT", f"Message name {m.name} already exists in "
                     + ", ".join(f"{dn}.xml" for dn, _ in inc_by_name[m.name]), p)

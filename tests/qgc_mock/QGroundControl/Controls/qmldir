@@ -1,0 +1,4 @@
+module QGroundControl.Controls
+singleton ScreenTools 1.0 ScreenTools.qml
+QGCLabel 1.0 QGCLabel.qml
+QGCPalette 1.0 QGCPalette.qml
