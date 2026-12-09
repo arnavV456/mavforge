@@ -42,9 +42,12 @@ const state = {
 /* ---------- helpers ---------- */
 
 async function api(path, body, raw = false) {
-  const res = await fetch(path, body === undefined ? {} : {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-  });
+  // The hosted studio runs the Python backend in the page (Pyodide); locally it is `mavforge serve`.
+  const res = window.mavforgeBackend
+    ? await window.mavforgeBackend.fetch(path, body)
+    : await fetch(path, body === undefined ? {} : {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    });
   if (!res.ok) {
     let msg = res.statusText;
     try { const j = await res.json(); msg = typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail); } catch (_) { /* not json */ }
@@ -677,7 +680,11 @@ function bind() {
 
 async function init() {
   bind();
-  try { state.meta = await api("/api/meta"); } catch (e) { $("#status").textContent = "server unreachable"; return; }
+  if (window.mavforgeBackend) $("#status").textContent = "Starting Python in your browser…";
+  try { state.meta = await api("/api/meta"); } catch (e) {
+    $("#status").textContent = window.mavforgeBackend ? `could not start: ${e.message}` : "server unreachable";
+    return;
+  }
   $("#defs-banner").hidden = state.meta.definitions_available;
   $("#gen-langs").classList.add("cols");
   $("#gen-langs").replaceChildren(...state.meta.languages.map((l) => h("label", {},

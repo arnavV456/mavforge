@@ -9,7 +9,6 @@ from __future__ import annotations
 import io
 import os
 import shutil
-import ssl
 import subprocess
 import tarfile
 import tempfile
@@ -40,6 +39,7 @@ def fetch_definitions(dest: Path | None = None) -> Path:
     dest = dest or default_definitions_dir()
     dest.mkdir(parents=True, exist_ok=True)
     try:
+        import ssl  # not in Pyodide's default stdlib; only needed here
         ctx = ssl.create_default_context(cafile=os.environ.get("SSL_CERT_FILE") or None)
         with urllib.request.urlopen(UPSTREAM_TARBALL, timeout=60, context=ctx) as r:
             data = r.read()

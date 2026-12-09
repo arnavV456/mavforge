@@ -29,6 +29,9 @@ from one project file, with a web studio and a CLI.
 | Wireshark dissector: Lua plugin for the dialect, bound to your UDP/TCP ports | ✓ | `wireshark` |
 | Project bundle: everything above plus README, pymavlink example and a GitHub Actions check | ✓ | `bundle` |
 
+**Try it in your browser: https://arnavv456.github.io/mavforge/studio/** (nothing to install;
+the studio runs Python in the page via WebAssembly, so your dialect is never uploaded).
+
 ## Quick start
 
 ```bash
@@ -183,8 +186,23 @@ mavforge/
   integrations/  px4.py, mavsdk.py, qgc.py, wireshark.py
   bundle.py      zip export
   cli.py         `mavforge` command
+  api.py         studio API as plain functions (shared by server.py and the browser build)
   server.py      FastAPI backend (stateless; the browser holds the project)
   web/           studio UI (vanilla JS, no build step)
+site/
+  landing/       project website
+  studio/        browser.js: runs mavforge.api under Pyodide in the page
+  build.py       assembles the static site (landing + studio + Python bundle)
+  smoke_test.mjs runs the in-browser backend under Node in CI
+```
+
+The website and hosted studio are built by `.github/workflows/pages.yml` and
+served by GitHub Pages. To build it locally:
+
+```bash
+npm pack pyodide@314.0.8 && tar xzf pyodide-314.0.8.tgz
+python site/build.py --out _site --definitions ~/.cache/mavforge/message_definitions/v1.0 --pyodide package
+python -m http.server -d _site 8080
 ```
 
 ## Notes and limits

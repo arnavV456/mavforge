@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAVForge: design, check and ship custom MAVLink messages</title>
+<meta name="description" content="An open-source studio for custom MAVLink messages: design, validate against upstream, simulate packets, catch breaking changes in CI, and generate code and kits for PX4, MAVSDK, QGroundControl and Wireshark.">
+<meta property="og:title" content="MAVForge">
+<meta property="og:description" content="Design, check and ship custom MAVLink messages. Runs in your browser.">
+<meta property="og:image" content="studio.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1l7 7-7 7-7-7z' fill='%232f6fde'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="./"><span class="logo" aria-hidden="true">◆</span> MAVForge</a>
+  <nav>
+    <a href="#features">Features</a>
+    <a href="#ci">CI</a>
+    <a href="#install">Install</a>
+    <a href="https://github.com/arnavV456/mavforge">GitHub</a>
+    <a class="btn small" href="studio/">Open studio</a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero">
+    <h1>Custom MAVLink messages that work everywhere the first time</h1>
+    <p class="lead">MAVForge is an open-source studio for designing MAVLink dialects. It checks them
+      against every upstream dialect, shows the bytes on the wire, catches breaking changes in pull
+      requests, and generates the code and integration kits for PX4, MAVSDK, QGroundControl and
+      Wireshark.</p>
+    <div class="cta">
+      <a class="btn" href="studio/">Open the studio</a>
+      <a class="btn ghost" href="https://github.com/arnavV456/mavforge">View on GitHub</a>
+    </div>
+    <p class="note">The studio runs entirely in your browser (Python compiled to WebAssembly).
+      Your dialect is never uploaded. Free and Apache-2.0 licensed.</p>
+    <img class="shot" src="studio.png" width="1480" height="860"
+         alt="MAVForge studio: message editor with fields, wire-format bar and a packet simulator showing colour-coded bytes">
+  </section>
+
+  <section class="problem">
+    <h2>The problem</h2>
+    <p>A custom message has to be byte-for-byte identical in the firmware, the ground station, the
+      SDK and every tool in between. When one copy drifts, nothing errors: packets are silently
+      dropped or fail their checksum. Message IDs collide with dialects you have never heard of,
+      and a renamed field breaks every peer built from the old definition.</p>
+  </section>
+
+  <section id="features">
+    <h2>What it does</h2>
+    <div class="grid">
+      <article>
+        <h3>Design</h3>
+        <p>Visual editor for messages, enums and extension fields, with the live wire layout,
+          CRC_EXTRA and payload size as you type.</p>
+      </article>
+      <article>
+        <h3>Check against upstream</h3>
+        <p>Flags ID and name clashes with every upstream dialect, IDs inside blocks allocated to
+          other vendors, reserved words, payload limits and units.</p>
+      </article>
+      <article>
+        <h3>Simulate</h3>
+        <p>Encode a message to a colour-mapped byte view (MAVLink 1 or 2) and decode any hex frame.
+          Output is byte-identical to pymavlink.</p>
+      </article>
+      <article>
+        <h3>Catch breaking changes</h3>
+        <p>Diff two versions and see which changes break the wire, which only break generated code,
+          and which are safe. Renames are detected.</p>
+      </article>
+      <article>
+        <h3>Generate</h3>
+        <p>C, C++11, Python, Java, C#, TypeScript, JavaScript, Lua and Swift through the reference
+          generator (mavgen), plus Markdown and HTML docs.</p>
+      </article>
+      <article>
+        <h3>Integration kits</h3>
+        <p>PX4 streams and uORB topics, a typed MAVSDK client with command helpers, a QGroundControl
+          telemetry panel and a Wireshark dissector.</p>
+      </article>
+      <article>
+        <h3>Advice before you commit</h3>
+        <p>Points out when a standard message (NAMED_VALUE_FLOAT, DEBUG_VECT, TUNNEL, ...) or an
+          existing upstream message would do the job without any custom build.</p>
+      </article>
+      <article>
+        <h3>Merge dialects</h3>
+        <p>Combine dialect files from several teams or vendors and get every duplicate ID, name
+          and enum clash listed.</p>
+      </article>
+    </div>
+  </section>
+
+  <section id="ci" class="split">
+    <div>
+      <h2>Breaking changes, caught in review</h2>
+      <p>The GitHub Action validates your dialects and compares them with the pull request's base.
+        Problems appear as annotations on the exact line, with a summary on the run. It reminds you
+        to bump <code>&lt;version&gt;</code> and can write SARIF for code scanning.</p>
+      <p>Prefer local checks? Use the pre-commit hooks, or run
+        <code>mavforge check --against origin/main</code>.</p>
+    </div>
+    <pre><code># .github/workflows/dialect.yml
+on: pull_request
+jobs:
+  dialect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: arnavV456/mavforge@main
+        with:
+          paths: message_definitions</code></pre>
+  </section>
+
+  <section class="split reverse">
+    <img src="qgc-panel.png" loading="lazy" width="720" height="400"
+         alt="QGroundControl Fly View panel generated by MAVForge, showing live DRONE_HEALTH values with sparklines">
+    <div>
+      <h2>See it in QGroundControl</h2>
+      <p>The QGroundControl kit adds a Fly View panel with live values, units, enum names and
+        sparklines for your messages, plus a script that builds QGroundControl with your dialect.</p>
+      <p>The MAVSDK kit gives you typed C++ structs and <code>command_*()</code> helpers on top of
+        MavlinkDirect, so you don't need to rebuild MAVSDK.</p>
+    </div>
+  </section>
+
+  <section id="trust">
+    <h2>Checked against the reference implementations</h2>
+    <ul class="checks">
+      <li>CRC_EXTRA and wire offsets match pymavlink for every message in every upstream dialect.</li>
+      <li>Encoded frames are byte-identical to pymavlink and to compiled mavgen C.</li>
+      <li>The generated MAVSDK client has been run against a real MAVSDK v4.4 build.</li>
+      <li>The Wireshark dissector is loaded into real tshark and decodes every field.</li>
+      <li>The QGroundControl code compiles against QGroundControl's own headers.</li>
+    </ul>
+  </section>
+
+  <section id="install">
+    <h2>Install the CLI and local studio</h2>
+    <pre><code>pip install "mavforge[web] @ git+https://github.com/arnavV456/mavforge"
+mavforge fetch-definitions      # upstream common.xml etc.
+mavforge serve                  # studio at http://127.0.0.1:8000
+mavforge check message_definitions --against origin/main</code></pre>
+  </section>
+</main>
+
+<footer>
+  <p>MAVForge is open source under the Apache-2.0 license.
+    <a href="https://github.com/arnavV456/mavforge">Source</a> ·
+    <a href="https://github.com/arnavV456/mavforge/issues">Issues</a></p>
+  <p class="muted">MAVLink is a protocol of the Dronecode Foundation. MAVForge is an independent project.</p>
+</footer>
+</body>
+</html>

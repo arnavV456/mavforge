@@ -7,3 +7,4 @@ generated/
 docs_out/
 *.zip
 .venv/
+_site/

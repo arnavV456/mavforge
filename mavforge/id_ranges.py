@@ -18,7 +18,7 @@ from __future__ import annotations
 import re
 from dataclasses import asdict, dataclass
 
-from lxml import etree
+import xml.etree.ElementTree as ET
 
 # Kinds, from most to least specific.
 DIALECT = "dialect"    # allocated to a named dialect file
@@ -100,9 +100,10 @@ def parse_all_xml(data: bytes | str) -> list[IdRange]:
     """All ranges declared in the comments of an all.xml document."""
     if isinstance(data, str):
         data = data.encode()
-    root = etree.fromstring(data, etree.XMLParser(remove_comments=False, resolve_entities=False))
+    parser = ET.XMLParser(target=ET.TreeBuilder(insert_comments=True))
+    root = ET.fromstring(data, parser)
     out: list[IdRange] = []
-    for c in root.iter(etree.Comment):
+    for c in root.iter(ET.Comment):
         out.extend(parse_comment(c.text or ""))
     return out
 
