@@ -1,0 +1,86 @@
+name: MAVForge dialect check
+description: Validate custom MAVLink dialects and flag breaking wire changes on pull requests.
+author: MAVForge
+branding:
+  icon: radio
+  color: blue
+
+inputs:
+  paths:
+    description: Dialect XML files or directories, space separated. Non-MAVLink XML is skipped.
+    default: "."
+  against:
+    description: >
+      Git ref to compare with. Defaults to the pull request's base commit, or to
+      the previous commit on push. Set to "none" to only validate.
+    default: ""
+  fail-on:
+    description: "Fail the step on: error (default) or warning."
+    default: error
+  allow-breaking:
+    description: Report breaking changes as warnings instead of errors.
+    default: "false"
+  sarif-file:
+    description: Optional path to also write SARIF (for github/codeql-action/upload-sarif).
+    default: ""
+  definitions:
+    description: Path to an upstream message_definitions/v1.0 folder. Empty = download from mavlink/mavlink.
+    default: ""
+  python-version:
+    description: Python version used to run MAVForge.
+    default: "3.12"
+
+outputs:
+  exit-code:
+    description: 0 when the check passed.
+    value: ${{ steps.check.outputs.exit-code }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install MAVForge
+      shell: bash
+      run: python -m pip install --quiet "$GITHUB_ACTION_PATH"
+
+    - name: Check dialects
+      id: check
+      shell: bash
+      env:
+        INPUT_PATHS: ${{ inputs.paths }}
+        INPUT_AGAINST: ${{ inputs.against }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_ALLOW_BREAKING: ${{ inputs.allow-breaking }}
+        INPUT_SARIF: ${{ inputs.sarif-file }}
+        INPUT_DEFINITIONS: ${{ inputs.definitions }}
+        PR_BASE: ${{ github.event.pull_request.base.sha }}
+        PUSH_BEFORE: ${{ github.event.before }}
+      run: |
+        set -uo pipefail
+        ref="$INPUT_AGAINST"
+        if [ -z "$ref" ]; then
+          if [ -n "$PR_BASE" ]; then ref="$PR_BASE"
+          elif [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ]; then ref="$PUSH_BEFORE"
+          fi
+        fi
+        [ "$ref" = "none" ] && ref=""
+        if [ -n "$ref" ] && ! git rev-parse --verify --quiet "$ref^{commit}" >/dev/null; then
+          git fetch --no-tags --depth=1 origin "$ref" >/dev/null 2>&1 || true
+        fi
+
+        args=(check --format github --fail-on "$INPUT_FAIL_ON")
+        [ -n "$ref" ] && args+=(--against "$ref")
+        [ "$INPUT_ALLOW_BREAKING" = "true" ] && args+=(--allow-breaking)
+        [ -n "$INPUT_SARIF" ] && args+=(--sarif "$INPUT_SARIF")
+        if [ -n "$INPUT_DEFINITIONS" ]; then args+=(--definitions "$INPUT_DEFINITIONS")
+        else args+=(--fetch-definitions)
+        fi
+        read -ra paths <<< "$INPUT_PATHS"
+
+        mavforge "${args[@]}" -- "${paths[@]}"
+        code=$?
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        exit $code

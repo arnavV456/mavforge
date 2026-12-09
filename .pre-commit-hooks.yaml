@@ -1,0 +1,13 @@
+- id: mavforge-check
+  name: MAVForge dialect check
+  description: Validate custom MAVLink dialect XML files.
+  entry: mavforge check --format text
+  language: python
+  files: \.xml$
+
+- id: mavforge-compat
+  name: MAVForge compatibility check
+  description: Validate dialects and flag breaking wire changes against HEAD.
+  entry: mavforge check --format text --against HEAD
+  language: python
+  files: \.xml$

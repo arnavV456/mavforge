@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -76,6 +77,26 @@ def cmd_validate(a):
         s = summary(diags)
         print(f"\n{s['error']} error(s), {s['warning']} warning(s), {s['info']} note(s)")
     sys.exit(1 if any(x.severity == "error" for x in diags) else 0)
+
+
+def cmd_check(a):
+    from . import check
+    registry = Registry(a.definitions) if a.definitions else Registry()
+    if a.fetch_definitions and not registry.available:
+        fetch_definitions(registry.directory)
+    fmt = a.format
+    if fmt == "auto":
+        fmt = "github" if os.environ.get("GITHUB_ACTIONS") == "true" else "text"
+    text, code, results = check.run(a.paths or ["."], registry, a.against, fmt, a.fail_on,
+                                    a.allow_breaking, a.sarif, color=sys.stdout.isatty(), verbose=a.verbose)
+    if text:
+        print(text)
+    if fmt in ("text", "github"):
+        checked = [r for r in results if not r.skipped]
+        n = {s: sum(f.severity == s for r in checked for f in r.findings) for s in check.SEVERITIES}
+        print(f"{len(checked)} dialect file(s): {n['error']} error(s), {n['warning']} warning(s), "
+              f"{n['notice']} notice(s)" + ("" if checked else " - no MAVLink XML found"))
+    sys.exit(code)
 
 
 def cmd_info(a):
@@ -250,6 +271,19 @@ def main(argv: list[str] | None = None) -> None:
     s = sub.add_parser("validate", help="check a dialect for errors and conflicts")
     s.add_argument("file"); s.add_argument("--json", action="store_true"); s.add_argument("-v", "--verbose", action="store_true")
     s.set_defaults(fn=cmd_validate)
+
+    s = sub.add_parser("check", help="CI / pre-commit: validate dialects and check compatibility against a git ref")
+    s.add_argument("paths", nargs="*", help="dialect XML files or directories (default: .); non-MAVLink XML is skipped")
+    s.add_argument("--against", metavar="REF", help="git ref to compare with, e.g. origin/main or a commit SHA")
+    s.add_argument("--format", choices=["auto", "text", "github", "sarif", "json"], default="auto",
+                   help="auto = github inside GitHub Actions, else text")
+    s.add_argument("--fail-on", choices=["error", "warning"], default="error")
+    s.add_argument("--allow-breaking", action="store_true", help="report breaking changes as warnings")
+    s.add_argument("--sarif", metavar="FILE", help="also write SARIF to FILE")
+    s.add_argument("--definitions", metavar="DIR", help="upstream message_definitions/v1.0 directory")
+    s.add_argument("--fetch-definitions", action="store_true", help="download upstream definitions if missing")
+    s.add_argument("-v", "--verbose", action="store_true", help="include informational notes from the validator")
+    s.set_defaults(fn=cmd_check)
 
     s = sub.add_parser("info", help="show CRC_EXTRA, sizes and wire layout")
     s.add_argument("file"); s.set_defaults(fn=cmd_info)
