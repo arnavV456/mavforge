@@ -11,7 +11,7 @@ from pathlib import Path
 from . import docs
 from .codec import sample_values
 from .codegen import generate
-from .integrations import mavsdk, px4, qgc
+from .integrations import mavsdk, px4, qgc, wireshark
 from .integrations.common import sendable_fields
 from .model import Dialect
 from .registry import Registry
@@ -90,6 +90,7 @@ Generated with MAVForge. Everything here derives from
 | `integrations/px4/` | uORB messages, MAVLink streams, receiver handlers, step-by-step guide |
 | `integrations/mavsdk/` | Typed C++ client over MAVSDK `MavlinkDirect` |
 | `integrations/qgc/` | QGroundControl overlay: fact groups, Fly View panel, `setup_qgc.sh` |
+| `integrations/wireshark/` | Lua dissector: decode the dialect in Wireshark / tshark |
 | `examples/send.py` | pymavlink sender |
 | `.github/workflows/validate.yml` | CI: regenerates with mavgen on every push |
 
@@ -102,7 +103,8 @@ mavforge generate definitions/{d.name}.xml --lang C --lang Python -o generated
 
 
 def build_bundle(d: Dialect, registry: Registry | None, languages: list[str],
-                 include_px4: bool = True, include_mavsdk: bool = True, include_qgc: bool = True) -> bytes:
+                 include_px4: bool = True, include_mavsdk: bool = True, include_qgc: bool = True,
+                 include_wireshark: bool = True) -> bytes:
     buf = io.BytesIO()
     root = d.name
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
@@ -129,6 +131,9 @@ def build_bundle(d: Dialect, registry: Registry | None, languages: list[str],
         if include_qgc:
             for p, t in qgc.kit(d, registry).items():
                 put(f"integrations/qgc/{p}", t, 0o755 if p.endswith(".sh") else 0o644)
+        if include_wireshark:
+            for p, t in wireshark.kit(d, registry).items():
+                put(f"integrations/wireshark/{p}", t)
         if languages:
             with tempfile.TemporaryDirectory() as tmp:
                 generate(d, registry, languages, Path(tmp))

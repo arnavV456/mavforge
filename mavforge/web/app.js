@@ -575,7 +575,7 @@ async function runGenerate() {
   const languages = $$("#gen-langs input:checked").map((i) => i.value);
   const btn = $("#gen-run"); btn.disabled = true; btn.textContent = "Generating…";
   try {
-    const res = await api("/api/generate", { dialect: state.project, languages, px4: $("#gen-px4").checked, mavsdk: $("#gen-mavsdk").checked, qgc: $("#gen-qgc").checked }, true);
+    const res = await api("/api/generate", { dialect: state.project, languages, px4: $("#gen-px4").checked, mavsdk: $("#gen-mavsdk").checked, qgc: $("#gen-qgc").checked, wireshark: $("#gen-wireshark").checked }, true);
     download(`${state.project.name}.zip`, await res.blob());
   } catch (e) { box.hidden = false; box.textContent = e.message; }
   finally { btn.disabled = false; btn.textContent = "Download project bundle"; }

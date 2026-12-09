@@ -195,10 +195,27 @@ def cmd_qgc(a):
         print(_c("warning", f"warning: {c} (QGC builds all.xml, so this will not compile)"))
 
 
+def cmd_wireshark(a):
+    from .codegen import CodegenError
+    from .integrations import wireshark
+    d = _load(a.file)
+    udp = a.udp_port or list(wireshark.DEFAULT_UDP_PORTS)
+    tcp = a.tcp_port or list(wireshark.DEFAULT_TCP_PORTS)
+    try:
+        files = wireshark.kit(d, Registry(), udp, tcp)
+    except ValueError as e:
+        sys.exit(f"error: {e}")
+    except CodegenError as e:
+        print(e.log, file=sys.stderr)
+        sys.exit(f"error: {e}")
+    _write_kit(files, Path(a.output))
+
+
 def cmd_bundle(a):
     from .bundle import build_bundle
     d = _load(a.file)
-    data = build_bundle(d, Registry(), a.lang or ["C", "Python"], include_qgc=not a.no_qgc)
+    data = build_bundle(d, Registry(), a.lang or ["C", "Python"], include_qgc=not a.no_qgc,
+                        include_wireshark=not a.no_wireshark)
     out = Path(a.output or f"{d.name}.zip")
     out.write_bytes(data)
     print(f"Wrote {out} ({len(data) // 1024} KiB)")
@@ -274,9 +291,16 @@ def main(argv: list[str] | None = None) -> None:
     s = sub.add_parser("qgc", help="write a QGroundControl kit (fact groups + Fly View panel)")
     s.add_argument("file"); s.add_argument("-o", "--output", default="qgc_kit"); s.set_defaults(fn=cmd_qgc)
 
+    s = sub.add_parser("wireshark", help="write a Wireshark Lua dissector for the dialect")
+    s.add_argument("file"); s.add_argument("-o", "--output", default="wireshark")
+    s.add_argument("--udp-port", action="append", help="UDP port or range to bind (repeatable; default 14550, 14580, 18570)")
+    s.add_argument("--tcp-port", action="append", help="TCP port or range to bind (repeatable; default 5760-5763)")
+    s.set_defaults(fn=cmd_wireshark)
+
     s = sub.add_parser("bundle", help="export dialect + code + docs + kits as a zip")
     s.add_argument("file"); s.add_argument("--lang", action="append"); s.add_argument("-o", "--output")
     s.add_argument("--no-qgc", action="store_true", help="leave out the QGroundControl kit")
+    s.add_argument("--no-wireshark", action="store_true", help="leave out the Wireshark dissector")
     s.set_defaults(fn=cmd_bundle)
 
     s = sub.add_parser("suggest-id", help="suggest free message ids")

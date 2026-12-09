@@ -90,7 +90,8 @@ def test_bundle(example, registry):
     for p in ["definitions/drone_health.xml", "docs/drone_health.md", "docs/drone_health.html",
               "integrations/px4/README.md", "integrations/mavsdk/drone_health_client.hpp",
               ".github/workflows/validate.yml", "generated/python/drone_health.py", "examples/send.py",
-              "integrations/qgc/setup_qgc.sh", "integrations/qgc/custom/qml/FlyViewCustomLayer.qml"]:
+              "integrations/qgc/setup_qgc.sh", "integrations/qgc/custom/qml/FlyViewCustomLayer.qml",
+              "integrations/wireshark/drone_health.lua", "integrations/wireshark/README.md"]:
         assert f"drone_health/{p}" in names, p
     assert json.loads(z.read("drone_health/mavforge.json"))["name"] == "drone_health"
     assert (z.getinfo("drone_health/integrations/qgc/setup_qgc.sh").external_attr >> 16) & 0o111  # executable
