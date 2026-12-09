@@ -1,0 +1,281 @@
+"""mavforge command-line interface."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from . import __version__
+from .codec import DecodeError, EncodeError, decode, encode, sample_values
+from .crc import crc_extra
+from .model import Dialect, Field, Message
+from .registry import Registry, default_definitions_dir, fetch_definitions
+from .validate import suggest_ids, summary, validate
+from .wire import layout, payload_length
+from .xmlio import DialectParseError, load_dialect, save_dialect, to_xml
+
+C = {"error": "\033[31m", "warning": "\033[33m", "info": "\033[36m", "ok": "\033[32m", "end": "\033[0m", "dim": "\033[2m"}
+
+
+def _c(kind: str, text: str) -> str:
+    return f"{C[kind]}{text}{C['end']}" if sys.stdout.isatty() else text
+
+
+def _load(path: str) -> Dialect:
+    try:
+        return load_dialect(path)
+    except (OSError, DialectParseError) as e:
+        sys.exit(f"error: {e}")
+
+
+def _parse_value(text: str):
+    t = text.strip()
+    if t.startswith("["):
+        return json.loads(t)
+    try:
+        return int(t, 0)
+    except ValueError:
+        try:
+            return float(t)
+        except ValueError:
+            return t
+
+
+def cmd_fetch(a):
+    dest = Path(a.dest) if a.dest else default_definitions_dir()
+    print(f"Downloading MAVLink definitions to {dest} ...")
+    fetch_definitions(dest)
+    print(f"{len(list(dest.glob('*.xml')))} files installed.")
+
+
+def cmd_new(a):
+    d = Dialect(name=a.name, includes=[] if a.no_include else [a.include], version=3, dialect=0)
+    reg = Registry()
+    mid = a.id if a.id is not None else (suggest_ids(d, reg, count=1) or [43000])[0]
+    d.messages.append(Message(mid, a.message, "Describe what this message carries.",
+                              [Field("time_usec", "uint64_t", "Timestamp (time since system boot).", units="us")]))
+    out = Path(a.output or f"{a.name}.xml")
+    save_dialect(d, out)
+    print(f"Created {out} with {a.message} (id {mid}).")
+
+
+def cmd_validate(a):
+    d = _load(a.file)
+    diags = validate(d, Registry())
+    if a.json:
+        print(json.dumps([x.to_dict() for x in diags], indent=2))
+    else:
+        for x in diags:
+            if x.severity == "info" and not a.verbose:
+                continue
+            print(f"{_c(x.severity, x.severity.upper()):>8} {x.code}: {x.message}")
+            if x.hint:
+                print(_c("dim", f"         -> {x.hint}"))
+        s = summary(diags)
+        print(f"\n{s['error']} error(s), {s['warning']} warning(s), {s['info']} note(s)")
+    sys.exit(1 if any(x.severity == "error" for x in diags) else 0)
+
+
+def cmd_info(a):
+    d = _load(a.file)
+    for m in d.messages:
+        print(f"{m.name}  id={m.id}  crc_extra={crc_extra(m)}  payload={payload_length(m, False)}..{payload_length(m)} bytes")
+        for s in layout(m):
+            ext = " (ext)" if s.field.extension else ""
+            print(f"  {s.offset:4d} +{s.size:<3d} {s.field.type:<12} {s.field.name}{ext}")
+
+
+def _find(d: Dialect, name: str) -> Message:
+    m = d.message_by_name(name.upper())
+    if m is None:
+        sys.exit(f"error: no message {name} in {d.name}")
+    return m
+
+
+def cmd_simulate(a):
+    d = _load(a.file)
+    m = _find(d, a.message)
+    enums = {e.name: e for e in d.enums}
+    values = sample_values(m, enums) if a.sample else {}
+    for kv in a.set or []:
+        k, _, v = kv.partition("=")
+        values[k] = _parse_value(v)
+    try:
+        fr = encode(m, values, version=1 if a.v1 else 2, sysid=a.sysid, compid=a.compid, seq=a.seq,
+                    mavlink_version=d.version or 3)
+    except EncodeError as e:
+        sys.exit(f"error: {e}")
+    print(fr.hex)
+    if a.verbose:
+        for s in fr.segments:
+            print(f"  [{s.start:3d}:{s.end:3d}] {s.kind:<8} {s.label:<16} {fr.data[s.start:s.end].hex(' ').upper()}")
+        print(f"  crc_extra={fr.crc_extra} checksum=0x{fr.crc:04X} payload {fr.payload_sent}/{fr.payload_full} bytes")
+
+
+def cmd_decode(a):
+    d = _load(a.file)
+    try:
+        res = decode(bytes.fromhex(a.hex.replace(" ", "")), {m.id: m for m in d.messages})
+    except (ValueError, DecodeError) as e:
+        sys.exit(f"error: {e}")
+    print(json.dumps(res, indent=2))
+
+
+def cmd_generate(a):
+    from .codegen import CodegenError, generate
+    d = _load(a.file)
+    try:
+        res = generate(d, Registry(), a.lang or ["C", "Python"], Path(a.output), a.wire_protocol)
+    except CodegenError as e:
+        print(e.log, file=sys.stderr)
+        sys.exit(f"error: {e}")
+    for r in res:
+        print(f"{r.language:<11} -> {r.path}")
+
+
+def cmd_docs(a):
+    from . import docs
+    d = _load(a.file)
+    out = Path(a.output)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / f"{d.name}.md").write_text(docs.to_markdown(d))
+    (out / f"{d.name}.html").write_text(docs.to_html(d))
+    print(f"Wrote {out / (d.name + '.md')} and {out / (d.name + '.html')}")
+
+
+def cmd_diff(a):
+    from .diff import diff, verdict
+    changes = diff(_load(a.old), _load(a.new))
+    for ch in changes:
+        kind = {"breaking": "error", "source": "warning", "compatible": "ok", "docs": "info"}[ch.level]
+        print(f"{_c(kind, ch.level.upper()):>11} {ch.subject}: {ch.detail}")
+    v = verdict(changes)
+    print(f"\nVerdict: {v}")
+    sys.exit(1 if v == "breaking" else 0)
+
+
+def cmd_merge(a):
+    from .merge import merge
+    merged, conflicts = merge([_load(f) for f in a.files], a.name, Registry(), expand_includes=a.expand)
+    for c in conflicts:
+        print(f"{_c(c.severity, c.severity.upper())} {c.kind}: {c.detail}")
+    if a.output:
+        save_dialect(merged, a.output)
+        print(f"Wrote {a.output}: {len(merged.messages)} messages, {len(merged.enums)} enums")
+    sys.exit(1 if any(c.severity == "error" for c in conflicts) else 0)
+
+
+def _write_kit(files: dict[str, str], out: Path):
+    for p, text in files.items():
+        dst = out / p
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_text(text)
+        print(f"  {dst}")
+
+
+def cmd_px4(a):
+    from .integrations import px4
+    _write_kit(px4.kit(_load(a.file)), Path(a.output))
+
+
+def cmd_mavsdk(a):
+    from .integrations import mavsdk
+    _write_kit(mavsdk.kit(_load(a.file)), Path(a.output))
+
+
+def cmd_bundle(a):
+    from .bundle import build_bundle
+    d = _load(a.file)
+    data = build_bundle(d, Registry(), a.lang or ["C", "Python"])
+    out = Path(a.output or f"{d.name}.zip")
+    out.write_bytes(data)
+    print(f"Wrote {out} ({len(data) // 1024} KiB)")
+
+
+def cmd_suggest(a):
+    d = _load(a.file) if a.file else Dialect("x")
+    print(" ".join(str(i) for i in suggest_ids(d, Registry(), start=a.start, count=a.count)))
+
+
+def cmd_serve(a):
+    import uvicorn
+    print(f"MAVForge studio on http://{a.host}:{a.port}")
+    uvicorn.run("mavforge.server:app", host=a.host, port=a.port, log_level="warning")
+
+
+def main(argv: list[str] | None = None) -> None:
+    p = argparse.ArgumentParser(prog="mavforge", description="Design, validate, simulate and generate custom MAVLink messages.")
+    p.add_argument("--version", action="version", version=__version__)
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    s = sub.add_parser("fetch-definitions", help="download upstream MAVLink XML (common.xml, ...)")
+    s.add_argument("--dest")
+    s.set_defaults(fn=cmd_fetch)
+
+    s = sub.add_parser("new", help="scaffold a dialect with one message")
+    s.add_argument("name"); s.add_argument("--message", default="MY_MESSAGE"); s.add_argument("--id", type=int)
+    s.add_argument("--include", default="common.xml"); s.add_argument("--no-include", action="store_true")
+    s.add_argument("-o", "--output")
+    s.set_defaults(fn=cmd_new)
+
+    s = sub.add_parser("validate", help="check a dialect for errors and conflicts")
+    s.add_argument("file"); s.add_argument("--json", action="store_true"); s.add_argument("-v", "--verbose", action="store_true")
+    s.set_defaults(fn=cmd_validate)
+
+    s = sub.add_parser("info", help="show CRC_EXTRA, sizes and wire layout")
+    s.add_argument("file"); s.set_defaults(fn=cmd_info)
+
+    s = sub.add_parser("simulate", help="encode a message to a MAVLink frame")
+    s.add_argument("file"); s.add_argument("message")
+    s.add_argument("--set", action="append", metavar="FIELD=VALUE")
+    s.add_argument("--sample", action="store_true", help="start from sample values")
+    s.add_argument("--v1", action="store_true"); s.add_argument("--sysid", type=int, default=1)
+    s.add_argument("--compid", type=int, default=1); s.add_argument("--seq", type=int, default=0)
+    s.add_argument("-v", "--verbose", action="store_true")
+    s.set_defaults(fn=cmd_simulate)
+
+    s = sub.add_parser("decode", help="decode a hex frame using a dialect")
+    s.add_argument("file"); s.add_argument("hex"); s.set_defaults(fn=cmd_decode)
+
+    s = sub.add_parser("generate", help="generate code with mavgen")
+    s.add_argument("file"); s.add_argument("--lang", action="append", help="C, C++11, Python, Java, C#, TypeScript, JavaScript, Lua, Swift")
+    s.add_argument("-o", "--output", default="generated"); s.add_argument("--wire-protocol", default="2.0", choices=["1.0", "2.0"])
+    s.set_defaults(fn=cmd_generate)
+
+    s = sub.add_parser("docs", help="write Markdown and HTML documentation")
+    s.add_argument("file"); s.add_argument("-o", "--output", default="docs"); s.set_defaults(fn=cmd_docs)
+
+    s = sub.add_parser("diff", help="compatibility check between two versions of a dialect")
+    s.add_argument("old"); s.add_argument("new"); s.set_defaults(fn=cmd_diff)
+
+    s = sub.add_parser("merge", help="merge dialects and report conflicts")
+    s.add_argument("files", nargs="+"); s.add_argument("-o", "--output"); s.add_argument("--name", default="merged")
+    s.add_argument("--expand", action="store_true", help="also merge in everything the files <include>")
+    s.set_defaults(fn=cmd_merge)
+
+    s = sub.add_parser("px4", help="write a PX4 integration kit")
+    s.add_argument("file"); s.add_argument("-o", "--output", default="px4_kit"); s.set_defaults(fn=cmd_px4)
+
+    s = sub.add_parser("mavsdk", help="write a typed MAVSDK (MavlinkDirect) client")
+    s.add_argument("file"); s.add_argument("-o", "--output", default="mavsdk_kit"); s.set_defaults(fn=cmd_mavsdk)
+
+    s = sub.add_parser("bundle", help="export dialect + code + docs + kits as a zip")
+    s.add_argument("file"); s.add_argument("--lang", action="append"); s.add_argument("-o", "--output")
+    s.set_defaults(fn=cmd_bundle)
+
+    s = sub.add_parser("suggest-id", help="suggest free message ids")
+    s.add_argument("file", nargs="?"); s.add_argument("--start", type=int, default=43000); s.add_argument("--count", type=int, default=5)
+    s.set_defaults(fn=cmd_suggest)
+
+    s = sub.add_parser("serve", help="run the web studio")
+    s.add_argument("--host", default="127.0.0.1"); s.add_argument("--port", type=int, default=8000)
+    s.set_defaults(fn=cmd_serve)
+
+    a = p.parse_args(argv)
+    a.fn(a)
+
+
+if __name__ == "__main__":
+    main()

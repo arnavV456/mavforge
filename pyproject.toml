@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mavforge"
+version = "0.1.0"
+description = "Design, validate, simulate and generate custom MAVLink messages."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "pymavlink>=2.4.40",
+  "lxml>=4.9",
+]
+
+[project.optional-dependencies]
+web = ["fastapi>=0.110", "uvicorn>=0.27"]
+dev = ["pytest>=8", "httpx>=0.27", "fastapi>=0.110", "uvicorn>=0.27"]
+
+[project.scripts]
+mavforge = "mavforge.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["mavforge*"]
+
+[tool.setuptools.package-data]
+mavforge = ["web/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

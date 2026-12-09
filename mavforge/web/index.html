@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAVForge Studio</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="logo">◆</span> MAVForge <span class="muted">studio</span></div>
+  <label class="inline">Dialect <input id="dialect-name" spellcheck="false" aria-label="Dialect name"></label>
+  <label class="inline">Includes <select id="dialect-include" aria-label="Included base dialect"></select></label>
+  <label class="inline">Version <input id="dialect-version" type="number" min="0" max="255" class="narrow" aria-label="Dialect version"></label>
+  <div class="spacer"></div>
+  <span id="status" class="status" role="status">…</span>
+  <button id="btn-import" class="ghost">Import XML</button>
+  <button id="btn-export" class="ghost">Export XML</button>
+  <button id="btn-new-project" class="ghost" title="Start from the example project">Reset</button>
+  <input id="file-import" type="file" accept=".xml" hidden>
+</header>
+<div id="defs-banner" class="banner" hidden>
+  Upstream definitions are not installed, so includes and ID conflicts cannot be checked.
+  Run <code>mavforge fetch-definitions</code> and restart the server.
+</div>
+<main class="layout">
+  <nav class="sidebar" aria-label="Project">
+    <section>
+      <div class="side-head"><h2>Messages</h2><button id="add-message" class="small">+ New</button></div>
+      <ul id="message-list" class="items"></ul>
+    </section>
+    <section>
+      <div class="side-head"><h2>Enums</h2><button id="add-enum" class="small">+ New</button></div>
+      <ul id="enum-list" class="items"></ul>
+    </section>
+  </nav>
+  <section id="editor" class="editor" aria-label="Editor"></section>
+  <aside class="panel">
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="problems" class="active">Problems <span id="tab-count" class="count"></span></button>
+      <button role="tab" data-tab="xml">XML</button>
+      <button role="tab" data-tab="sim">Simulator</button>
+      <button role="tab" data-tab="docs">Docs</button>
+      <button role="tab" data-tab="diff">Diff</button>
+      <button role="tab" data-tab="merge">Merge</button>
+      <button role="tab" data-tab="gen">Generate</button>
+    </div>
+    <div class="tab-body" id="tab-problems"><ul id="problems" class="problems"></ul></div>
+    <div class="tab-body" id="tab-xml" hidden>
+      <div class="row"><button id="copy-xml" class="small">Copy</button><span class="muted">Live preview of the dialect file</span></div>
+      <pre id="xml" class="code"></pre>
+    </div>
+    <div class="tab-body" id="tab-sim" hidden>
+      <div class="row wrap">
+        <label class="inline">Message <select id="sim-message"></select></label>
+        <label class="inline">Protocol <select id="sim-version"><option value="2">MAVLink 2</option><option value="1">MAVLink 1</option></select></label>
+        <label class="inline">sysid <input id="sim-sysid" type="number" value="1" min="0" max="255" class="narrow"></label>
+        <label class="inline">compid <input id="sim-compid" type="number" value="1" min="0" max="255" class="narrow"></label>
+        <label class="inline">seq <input id="sim-seq" type="number" value="0" min="0" max="255" class="narrow"></label>
+      </div>
+      <div id="sim-fields" class="sim-fields"></div>
+      <div class="row"><button id="sim-sample" class="small ghost">Fill sample values</button><button id="sim-encode" class="small">Encode</button></div>
+      <div id="sim-error" class="error-box" hidden></div>
+      <div id="sim-out"></div>
+      <h3>Decode a frame</h3>
+      <textarea id="dec-hex" rows="3" placeholder="FD 1F 00 00 00 01 01 5C A8 00 …" spellcheck="false"></textarea>
+      <div class="row"><button id="dec-run" class="small">Decode</button></div>
+      <pre id="dec-out" class="code small-code" hidden></pre>
+    </div>
+    <div class="tab-body" id="tab-docs" hidden>
+      <div class="row"><button id="docs-refresh" class="small">Refresh</button><button id="docs-md" class="small ghost">Download Markdown</button><button id="docs-html" class="small ghost">Download HTML</button></div>
+      <iframe id="docs-frame" title="Generated documentation"></iframe>
+    </div>
+    <div class="tab-body" id="tab-diff" hidden>
+      <p class="muted">Compare an earlier version of this dialect with the current one. Each change is classified by its impact on deployed vehicles and ground stations.</p>
+      <div class="row"><button id="diff-load" class="small ghost">Load old XML…</button><input id="diff-file" type="file" accept=".xml" hidden><button id="diff-run" class="small">Compare</button></div>
+      <textarea id="diff-old" rows="6" placeholder="Paste the previous dialect XML here" spellcheck="false"></textarea>
+      <div id="diff-out"></div>
+    </div>
+    <div class="tab-body" id="tab-merge" hidden>
+      <p class="muted">Combine several dialect files (for example common + company + camera) and find duplicate IDs, names and enum clashes.</p>
+      <div class="row"><button id="merge-pick" class="small ghost">Choose XML files…</button><input id="merge-files" type="file" accept=".xml" multiple hidden>
+        <label class="inline"><input id="merge-expand" type="checkbox"> also merge their includes</label>
+        <button id="merge-current" class="small ghost">Add current project</button></div>
+      <ul id="merge-list" class="plain"></ul>
+      <div class="row"><button id="merge-run" class="small">Merge</button></div>
+      <div id="merge-out"></div>
+    </div>
+    <div class="tab-body" id="tab-gen" hidden>
+      <h3>Languages (mavgen)</h3>
+      <div id="gen-langs" class="checks"></div>
+      <h3>Integration kits</h3>
+      <div class="checks">
+        <label><input type="checkbox" id="gen-px4" checked> PX4: uORB messages, MAVLink streams, receiver handlers, guide</label>
+        <label><input type="checkbox" id="gen-mavsdk" checked> MAVSDK: typed C++ client over MavlinkDirect</label>
+      </div>
+      <p class="muted">The zip also contains the dialect XML, Markdown/HTML docs, a pymavlink example, a README and a GitHub Actions workflow that checks the dialect with mavgen.</p>
+      <button id="gen-run">Download project bundle</button>
+      <div id="gen-error" class="error-box" hidden></div>
+    </div>
+  </aside>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>
