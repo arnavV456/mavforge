@@ -1,5 +1,5 @@
 name: release
-# Push a tag like v0.2.0 to release:
+# Push a tag like v0.2.0 (or create a release with a new tag in GitHub's UI) to release:
 #   1. builds the sdist and wheel and checks the tag matches the package version;
 #   2. creates the GitHub Release with the notes from CHANGELOG.md;
 #   3. publishes to PyPI with trusted publishing (no token) once the repository
@@ -47,10 +47,15 @@ jobs:
           v="${GITHUB_REF_NAME#v}"
           awk -v v="$v" '$0 ~ "^## "v" " {on=1; next} /^## / {if (on) exit} on' CHANGELOG.md > notes.md
           [ -s notes.md ] || echo "See CHANGELOG.md" > notes.md
-      - name: Create GitHub Release
+      - name: Create the GitHub Release, or add files to one made in the UI
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --title "MAVForge $GITHUB_REF_NAME" --notes-file notes.md --verify-tag
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --title "MAVForge $GITHUB_REF_NAME" --notes-file notes.md --verify-tag
+          fi
 
   pypi:
     needs: build
