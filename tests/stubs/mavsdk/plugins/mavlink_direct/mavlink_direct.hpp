@@ -4,8 +4,10 @@
 #include <memory>
 #include <ostream>
 #include <string>
+#include <utility>
 #include "../../mavsdk.hpp"
 
+// Mirrors the public API of MAVSDK v4.4 MavlinkDirect (plugins/mavlink_direct/mavlink_direct.hpp).
 namespace mavsdk {
 class MavlinkDirect {
 public:
@@ -25,6 +27,9 @@ public:
     MessageHandle subscribe_message(std::string, const MessageCallback&) { return {}; }
     void unsubscribe_message(MessageHandle) {}
     Result load_custom_xml(std::string) const { return Result::Success; }
+    using SendCommandCallback = std::function<void(Result, MavlinkMessage)>;
+    void send_command_async(MavlinkMessage, const SendCommandCallback) {}
+    std::pair<Result, MavlinkMessage> send_command(MavlinkMessage) const { return {Result::Success, {}}; }
 };
 inline std::ostream& operator<<(std::ostream& s, MavlinkDirect::Result) { return s; }
 } // namespace mavsdk

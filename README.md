@@ -14,16 +14,19 @@ from one project file, with a web studio and a CLI.
 | Feature | Studio | CLI |
 |---|---|---|
 | Visual message and enum designer (types, arrays, units, enums, extension fields) | ✓ | `new` |
-| Live validation: ID/name conflicts with included **and** other upstream dialects, reserved words in generated languages, payload and field limits, enum overflow, bitmask checks, units, naming conventions | ✓ | `validate` |
+| Live validation: ID/name conflicts with included **and** other upstream dialects, IDs inside blocks upstream has allocated or reserved (parsed from `all.xml`), reserved words in generated languages, payload and field limits, enum overflow, bitmask checks, units, naming conventions | ✓ | `validate` |
+| Advisor: flags messages a standard one could carry (`NAMED_VALUE_FLOAT`, `DEBUG_VECT`, `TUNNEL`, `STATUSTEXT`, ...) or that duplicate an upstream message | ✓ | `advise` |
 | Wire layout view: field reordering, offsets, CRC_EXTRA, payload sizes, MAVLink 1/2 support | ✓ | `info` |
 | Packet simulator: encode to a colour-mapped byte view (v1/v2, sysid/compid/seq), decode any hex frame, CRC check | ✓ | `simulate`, `decode` |
 | Code generation through `mavgen`: C, C++11, Python, Java, C#, TypeScript, JavaScript, Lua, Swift | ✓ | `generate` |
 | Documentation: Markdown and HTML with wire tables, example frames and C / pymavlink / MAVSDK snippets | ✓ | `docs` |
-| Compatibility diff between two versions: breaking / source-only / compatible / docs | ✓ | `diff` |
+| Compatibility diff between two versions: breaking / source-only / compatible / docs, with rename detection | ✓ | `diff` |
+| CI check: validation plus compatibility against a git ref, with PR annotations, SARIF, a reusable GitHub Action and pre-commit hooks | | `check` |
 | Dialect manager: merge files, report duplicate IDs, names and enum clashes | ✓ | `merge` |
 | PX4 kit: uORB `.msg`, `MavlinkStream` class, receiver handler, step-by-step guide | ✓ | `px4` |
-| MAVSDK kit: typed C++ client over `MavlinkDirect` (runtime XML, so no MAVSDK rebuild) | ✓ | `mavsdk` |
+| MAVSDK kit: typed C++ client over `MavlinkDirect` (runtime XML, so no MAVSDK rebuild), with typed helpers for custom `MAV_CMD`s | ✓ | `mavsdk` |
 | QGroundControl kit: Fly View panel with live values and sparklines, per-message fact groups, `setup_qgc.sh` to build QGC with the dialect | ✓ | `qgc` |
+| Wireshark dissector: Lua plugin for the dialect, bound to your UDP/TCP ports | ✓ | `wireshark` |
 | Project bundle: everything above plus README, pymavlink example and a GitHub Actions check | ✓ | `bundle` |
 
 ## Quick start
@@ -44,15 +47,58 @@ mavforge simulate examples/drone_health.xml DRONE_HEALTH --sample --set cpu_load
 mavforge decode examples/drone_health.xml "FD 1F 00 ..."
 mavforge generate examples/drone_health.xml --lang C --lang Python -o generated
 mavforge diff old.xml new.xml                        # exit 1 if breaking
+mavforge check definitions/ --against origin/main    # CI: validate + compatibility, file:line output
+mavforge advise examples/drone_health.xml            # could a standard message do this?
 mavforge merge company.xml camera.xml -o merged.xml
 mavforge px4 examples/drone_health.xml -o px4_kit
 mavforge mavsdk examples/drone_health.xml -o mavsdk_kit
 mavforge qgc examples/drone_health.xml -o qgc_kit   # then: qgc_kit/setup_qgc.sh /path/to/qgroundcontrol
+mavforge wireshark examples/drone_health.xml --udp-port 14550 -o wireshark
 mavforge bundle examples/drone_health.xml --lang C --lang Python
 ```
 
 Definitions are looked up in `~/.cache/mavforge/message_definitions/v1.0`, or
 in `$MAVFORGE_DEFINITIONS` if set.
+
+## CI: catch breaking changes in pull requests
+
+`mavforge check` validates every dialect under the given paths and, with
+`--against <ref>`, diffs each file against its version at that git ref. A renamed
+base field, a type change, reordered same-size fields or a changed id is
+**breaking** (old and new peers drop each other's packets); new extension fields
+are compatible. Findings carry `file:line`, so in GitHub Actions they appear as
+inline annotations on the pull request, plus a job summary.
+
+```yaml
+# .github/workflows/dialect.yml
+on: pull_request
+jobs:
+  dialect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: arnavV456/mavforge@main
+        with:
+          paths: message_definitions
+          # allow-breaking: true     # report breaking changes as warnings
+          # sarif-file: mavforge.sarif
+```
+
+Without `against`, the action compares with the pull request's base commit (or
+the previous commit on push). It also reminds you to bump `<version>` when a
+change is breaking or source-incompatible.
+
+pre-commit:
+
+```yaml
+repos:
+  - repo: https://github.com/arnavV456/mavforge
+    rev: main
+    hooks:
+      - id: mavforge-check      # validate
+      - id: mavforge-compat     # validate + compare with HEAD
+```
 
 ## QGroundControl
 
@@ -73,6 +119,13 @@ messages. QGC compiles every upstream dialect, so an id or name that is only an
 upstream *warning* in `mavforge validate` will break the QGC build; the kit README
 lists any such clash.
 
+## Wireshark
+
+`mavforge wireshark` runs mavgen's Wireshark target for the dialect (and its
+includes) and rebinds the dissector to your ports (`--udp-port`, `--tcp-port`,
+repeatable). Load it with `wireshark -X lua_script:my_dialect.lua` or copy it
+into Wireshark's plugins folder; the generated README has the paths.
+
 ## How it is checked
 
 The protocol code is tested against the reference implementations, not just
@@ -85,8 +138,20 @@ against itself:
   `char[]`, extensions, zero-truncation, `uint8_t_mavlink_version`).
 - The C snippet from the generated docs is compiled with gcc against mavgen's
   C headers, and its output bytes are compared with the simulator's.
-- The generated MAVSDK client compiles with `-Wall -Wextra` against stub
-  headers that mirror MAVSDK v3's `MavlinkDirect` API.
+- The generated MAVSDK client compiles with `-Werror` against stub headers that
+  mirror MAVSDK v4.4's `MavlinkDirect` API, and its JSON parsing is run on the
+  shapes MAVSDK emits (NaN as `null`, arrays, strings).
+- With `MAVSDK_PREFIX` pointing at a real MAVSDK v4.4 install, an end-to-end test
+  links the generated client against it: a Python fake autopilot sends HEARTBEAT
+  and a custom message (with NaN floats), the client decodes it, and a custom
+  `MAV_CMD` goes out through `send_command` and comes back acknowledged. This runs
+  locally, not in CI (building MAVSDK takes about 10 minutes).
+- The Wireshark dissector is loaded into real `tshark`, which must decode
+  MAVForge-encoded frames field by field (units, enum names, text) on the
+  configured port only.
+- `mavforge check` is run against real git repositories (renames, type changes,
+  new files, version bumps, missing refs) and its GitHub annotation, SARIF and JSON
+  output is checked.
 - The generated QGC C++ (and its `moc` output) compiles with `-Werror` against stub
   headers mirroring QGC master's `FactGroup`/`QGCCorePlugin` API, and the QML panel is
   loaded in a real Qt Quick runtime against mock `QGroundControl` modules, failing on
@@ -108,11 +173,14 @@ mavforge/
   codec.py       v1/v2 frame encode/decode with a byte map
   registry.py    upstream definitions: download, include closure, ID index
   validate.py    rule engine (stable diagnostic codes)
+  id_ranges.py   upstream ID allocations parsed from all.xml comments
+  advisor.py     "could a standard message do this?"
+  check.py       CI runner: file:line findings, GitHub / SARIF / JSON output
   diff.py        compatibility classification between versions
   merge.py       dialect manager
   docs.py        Markdown / HTML docs
   codegen.py     drives pymavlink's mavgen
-  integrations/  px4.py, mavsdk.py, qgc.py
+  integrations/  px4.py, mavsdk.py, qgc.py, wireshark.py
   bundle.py      zip export
   cli.py         `mavforge` command
   server.py      FastAPI backend (stateless; the browser holds the project)
@@ -130,10 +198,11 @@ mavforge/
 
 ## Roadmap
 
-- ArduPilot integration kit
-- Visual protocol-flow designer
-- Live packet viewer (UDP/serial) using the dialect
-- Field rename detection in `diff`
+- ArduPilot integration kit (Lua scripting first, then C++ and Mission Planner)
+- Live packet inspector (UDP/serial) that explains decode failures
+- MAVLink 2 signing assistant and link-budget planner
+- MAV_CMD designer
+- Self-hosted dialect registry and ID ledger
 
 ## License
 
