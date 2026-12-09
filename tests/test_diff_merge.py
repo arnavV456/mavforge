@@ -69,3 +69,50 @@ def test_merge_with_includes(registry, example):
     merged, conflicts = merge([example], registry=registry, expand_includes=True)
     assert not conflicts
     assert merged.message_by_name("HEARTBEAT") and merged.message_by_name("DRONE_HEALTH")
+
+
+def test_base_field_rename_is_one_breaking_change(example):
+    new = copy.deepcopy(example)
+    m = new.messages[0]
+    base = [f for f in m.fields if not f.extension]
+    old_name = base[1].name
+    base[1].name = "renamed_field"
+    ch = diff(example, new)
+    renames = [c for c in ch if c.kind == "field_renamed"]
+    assert len(renames) == 1 and renames[0].level == "breaking"
+    assert old_name in renames[0].detail
+    assert not {"field_removed", "field_added"} & kinds(ch)
+    assert "wire_order_changed" not in kinds(ch)
+    assert "crc_extra_changed" in kinds(ch)  # names are hashed into CRC_EXTRA
+
+
+def test_extension_field_rename_is_source_only(example):
+    new = copy.deepcopy(example)
+    ext = [f for f in new.messages[0].fields if f.extension]
+    assert ext, "example needs an extension field"
+    ext[0].name = "renamed_ext"
+    ch = diff(example, new)
+    assert verdict(ch) == "source"
+    assert [c.kind for c in ch if c.level == "source"] == ["field_renamed"]
+
+
+def test_rename_needs_matching_type(example):
+    new = copy.deepcopy(example)
+    m = new.messages[0]
+    base = [f for f in m.fields if not f.extension]
+    base[1].name = "other"
+    base[1].type = "double" if base[1].type != "double" else "float"
+    ch = diff(example, new)
+    assert "field_renamed" not in kinds(ch)
+    assert {"field_removed", "field_added"} <= kinds(ch)
+
+
+def test_enum_entry_rename_is_source(example):
+    new = copy.deepcopy(example)
+    e = new.enums[0].entries[0]
+    old_name = e.name
+    e.name = e.name + "_RENAMED"
+    ch = diff(example, new)
+    assert verdict(ch) == "source"
+    (c,) = [c for c in ch if c.kind == "enum_entry_renamed"]
+    assert old_name in c.detail and not {"enum_entry_removed", "enum_entry_added"} & kinds(ch)

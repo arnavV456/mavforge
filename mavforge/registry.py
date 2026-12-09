@@ -17,6 +17,7 @@ import urllib.request
 from functools import cached_property
 from pathlib import Path
 
+from .id_ranges import IdRange, parse_all_xml
 from .model import Dialect, Enum, Message
 from .xmlio import load_dialect
 
@@ -133,6 +134,17 @@ class Registry:
             for e in d.enums:
                 out.setdefault(e.name, e)
         return out
+
+    @cached_property
+    def id_ranges(self) -> list[IdRange]:
+        """ID blocks allocated upstream, parsed from the comments in all.xml."""
+        path = self.directory / "all.xml"
+        if not path.exists():
+            return []
+        try:
+            return parse_all_xml(path.read_bytes())
+        except Exception:
+            return []
 
     def used_id_ranges(self) -> list[dict]:
         """Contiguous ID blocks used by each upstream dialect (for the UI map)."""

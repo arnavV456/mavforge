@@ -29,6 +29,33 @@ class Change:
         return asdict(self)
 
 
+def _match_renames(old: Message, new: Message) -> dict[str, str]:
+    """Pair removed fields with added ones that look like the same field renamed.
+
+    A pair must agree on type and on being an extension. Fields at the same
+    declaration index pair first; a single leftover removed/added pair of the
+    same type and section also counts. Returns {old_name: new_name}.
+    """
+    old_names = {f.name for f in old.fields}
+    new_names = {f.name for f in new.fields}
+    gone = [(i, f) for i, f in enumerate(old.fields) if f.name not in new_names]
+    came = [(i, f) for i, f in enumerate(new.fields) if f.name not in old_names]
+    same = lambda a, b: a.type == b.type and a.extension == b.extension
+    out: dict[str, str] = {}
+    used: set[str] = set()
+    for i, f in gone:
+        for j, g in came:
+            if i == j and g.name not in used and same(f, g):
+                out[f.name] = g.name
+                used.add(g.name)
+                break
+    rest_gone = [f for _, f in gone if f.name not in out]
+    rest_came = [g for _, g in came if g.name not in used]
+    if len(rest_gone) == 1 and len(rest_came) == 1 and same(rest_gone[0], rest_came[0]):
+        out[rest_gone[0].name] = rest_came[0].name
+    return out
+
+
 def _diff_message(old: Message, new: Message, out: list[Change]) -> None:
     s = new.name
     if old.name != new.name:
@@ -39,11 +66,21 @@ def _diff_message(old: Message, new: Message, out: list[Change]) -> None:
 
     of = {f.name: f for f in old.fields}
     nf = {f.name: f for f in new.fields}
-    for name in of.keys() - nf.keys():
+    renames = _match_renames(old, new)
+    for a, b in renames.items():
+        if of[a].extension:
+            out.append(Change("source", "field_renamed", f"{s}.{b}",
+                              f"renamed from {a}; extension names are not in CRC_EXTRA, "
+                              "so the wire format is unchanged but generated code changes"))
+        else:
+            out.append(Change("breaking", "field_renamed", f"{s}.{b}",
+                              f"renamed from {a}; base field names are part of CRC_EXTRA, "
+                              "so old and new peers drop each other's packets"))
+    for name in of.keys() - nf.keys() - renames.keys():
         f = of[name]
         out.append(Change("breaking", "field_removed", f"{s}.{name}",
                           "extension field removed" if f.extension else "base field removed"))
-    for name in nf.keys() - of.keys():
+    for name in nf.keys() - of.keys() - set(renames.values()):
         f = nf[name]
         if f.extension:
             out.append(Change("compatible", "extension_added", f"{s}.{name}",
@@ -51,8 +88,9 @@ def _diff_message(old: Message, new: Message, out: list[Change]) -> None:
         else:
             out.append(Change("breaking", "field_added", f"{s}.{name}",
                               "new base field changes the wire layout; add it after <extensions/> to stay compatible"))
-    for name in of.keys() & nf.keys():
-        a, b = of[name], nf[name]
+    pairs = [(n, n) for n in of.keys() & nf.keys()] + list(renames.items())
+    for oname, name in pairs:
+        a, b = of[oname], nf[name]
         if a.type != b.type:
             out.append(Change("breaking", "field_type_changed", f"{s}.{name}", f"{a.type} -> {b.type}"))
         if a.extension != b.extension:
@@ -67,13 +105,14 @@ def _diff_message(old: Message, new: Message, out: list[Change]) -> None:
             out.append(Change("docs", "field_description", f"{s}.{name}", "description changed"))
 
     try:
-        wire_old = [(f.name, f.type) for f in ordered_fields(old) if f.name in nf]
-        wire_new = [(f.name, f.type) for f in ordered_fields(new) if f.name in of]
+        new_name = {n: n for n in of.keys() & nf.keys()} | renames
+        wire_old = [(new_name[f.name], f.type) for f in ordered_fields(old) if f.name in new_name]
+        wire_new = [(f.name, f.type) for f in ordered_fields(new) if f.name in new_name.values()]
         if wire_old != wire_new and not any(c.subject.startswith(s) and c.level == "breaking" for c in out):
             out.append(Change("breaking", "wire_order_changed", s,
                               "declaration order of same-sized fields changed, which reorders them on the wire"))
-        decl_old = [f.name for f in old.fields if f.name in nf]
-        decl_new = [f.name for f in new.fields if f.name in of]
+        decl_old = [new_name[f.name] for f in old.fields if f.name in new_name]
+        decl_new = [f.name for f in new.fields if f.name in new_name.values()]
         if decl_old != decl_new and wire_old == wire_new:
             out.append(Change("source", "argument_order_changed", s,
                               "same wire layout, but generated pack()/send() argument order changed"))
@@ -112,11 +151,23 @@ def diff(old: Dialect, new: Dialect) -> list[Change]:
     for name in old_enums.keys() & new_enums.keys():
         a = {e.name: e.value for e in old_enums[name].resolved_entries()}
         b = {e.name: e.value for e in new_enums[name].resolved_entries()}
-        for en in a.keys() - b.keys():
-            out.append(Change("source", "enum_entry_removed", f"{name}.{en}",
-                              f"value {a[en]} removed; old senders may still send it"))
-        for en in b.keys() - a.keys():
-            out.append(Change("compatible", "enum_entry_added", f"{name}.{en}", f"value {b[en]} added"))
+        removed = sorted(a.keys() - b.keys())
+        added = sorted(b.keys() - a.keys())
+        renamed: dict[str, str] = {}
+        for en in removed:
+            same_value = [x for x in added if b[x] == a[en] and x not in renamed.values()]
+            if len(same_value) == 1:
+                renamed[en] = same_value[0]
+        for en, to in renamed.items():
+            out.append(Change("source", "enum_entry_renamed", f"{name}.{to}",
+                              f"renamed from {en} (value {a[en]}); the wire is unchanged, code using the old name breaks"))
+        for en in removed:
+            if en not in renamed:
+                out.append(Change("source", "enum_entry_removed", f"{name}.{en}",
+                                  f"value {a[en]} removed; old senders may still send it"))
+        for en in added:
+            if en not in renamed.values():
+                out.append(Change("compatible", "enum_entry_added", f"{name}.{en}", f"value {b[en]} added"))
         for en in a.keys() & b.keys():
             if a[en] != b[en]:
                 out.append(Change("breaking", "enum_value_changed", f"{name}.{en}",

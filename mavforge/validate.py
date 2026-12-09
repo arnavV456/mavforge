@@ -13,6 +13,7 @@ from dataclasses import asdict, dataclass
 from functools import lru_cache
 from pathlib import Path
 
+from . import id_ranges as idr
 from .crc import crc_extra
 from .model import MAX_FIELDS, MAX_MESSAGE_ID, MAX_PAYLOAD, Dialect, Enum, Message
 from .registry import Registry
@@ -202,6 +203,42 @@ def _check_message(ctx: _Ctx, m: Message, mi: int, enums: dict[str, Enum]) -> No
                 f"{m.name}: {len(m.extension_fields)} extension field(s) are sent only over MAVLink 2", p)
 
 
+_ALLOC_CODES = {
+    idr.DIALECT: ("warning", "ID_ALLOCATED"),
+    idr.RESERVED: ("warning", "ID_RESERVED"),
+    idr.NEXT: ("warning", "ID_NEXT_BLOCK"),
+    idr.FUTURE: ("info", "ID_FUTURE_BLOCK"),
+}
+
+
+def _check_allocation(ctx: _Ctx, d: Dialect, what: str, value: int, name: str,
+                      path: str, registry: Registry | None) -> None:
+    """Warn when an id sits in a block upstream has given (or will give) to someone."""
+    if registry is None or not registry.available:
+        return
+    own = f"{d.name}.xml".lower()
+    hits = [r for r in idr.find(registry.id_ranges, what, value) if r.owner.lower() != own]
+    if not hits:
+        return
+    r = hits[0]
+    sev, code = _ALLOC_CODES[r.kind]
+    unit = "id" if what == "messages" else "command"
+    if r.kind == idr.DIALECT:
+        msg = f"{name}: {unit} {value} is inside the {what} block {r.label()} allocated to {r.owner}"
+        hint = "That vendor may add messages there at any time. Pick an id outside allocated blocks ('mavforge suggest-id')."
+    elif r.kind == idr.RESERVED:
+        who = r.owner.split(": ", 1)[1] if ": " in r.owner else ""
+        msg = f"{name}: {unit} {value} is inside the reserved {what} block {r.label()}" + (f" ({who})" if who else "")
+        hint = "Reserved blocks hold dialects that are not published upstream. " + (f"Owner: {r.note}." if r.note else "")
+    elif r.kind == idr.NEXT:
+        msg = f"{name}: {unit} {value} is in {r.label()}, the next block upstream will allocate"
+        hint = "The next vendor to request a block will get these ids. Request your own block upstream or pick another id."
+    else:
+        msg = f"{name}: {unit} {value} is in {r.label()}, where upstream will allocate future vendor blocks"
+        hint = "Fine for private use today; if you plan to publish, request an official block."
+    ctx.add(sev, code, msg, path, hint.strip())
+
+
 def validate(d: Dialect, registry: Registry | None = None) -> list[Diagnostic]:
     ctx = _Ctx()
 
@@ -281,10 +318,19 @@ def validate(d: Dialect, registry: Registry | None = None) -> list[Diagnostic]:
                 ctx.add("warning", "MSG_NAME_UPSTREAM", f"{m.name}: the name is used upstream by "
                         + ", ".join(f"{dn}.xml" for dn in others), p,
                         "Tools that compile every dialect (QGroundControl builds all.xml) will reject it.")
+        if m.id not in inc_by_id and m.id not in all_by_id:
+            _check_allocation(ctx, d, "messages", m.id, m.name, p, registry)
         if m.name in inc_by_name:
             ctx.add("error", "MSG_NAME_CONFLICT", f"Message name {m.name} already exists in "
                     + ", ".join(f"{dn}.xml" for dn, _ in inc_by_name[m.name]), p)
         _check_message(ctx, m, mi, enums)
+
+    for ei, e in enumerate(d.enums):
+        if e.name == "MAV_CMD":
+            for j, ent in enumerate(e.resolved_entries()):
+                if ent.value is not None:
+                    _check_allocation(ctx, d, "commands", ent.value, ent.name,
+                                      f"enums[{ei}].entries[{j}]", registry)
 
     # CRC_EXTRA collisions are legal but worth knowing about when ids are close.
     order = {"error": 0, "warning": 1, "info": 2}
@@ -296,13 +342,21 @@ def suggest_ids(d: Dialect, registry: Registry | None, start: int = 43000,
                 count: int = 5, limit: int = 65535, margin: int = 50) -> list[int]:
     """Free ids, keeping ``margin`` away from ids used by upstream dialects.
 
-    The margin leaves room for upstream dialects to grow their blocks.
+    Ids inside blocks that all.xml allocates or reserves (including the next
+    and future allocation blocks) are skipped. The margin leaves room for
+    dialects without a declared block to grow.
     """
     local = {m.id for m in d.messages}
-    upstream = set(registry.messages_by_id().keys()) if registry is not None and registry.available else set()
+    have = registry is not None and registry.available
+    upstream = set(registry.messages_by_id().keys()) if have else set()
+    blocks = [r for r in registry.id_ranges if r.what == "messages"] if have else []
     out, i = [], start
     while len(out) < count and i <= limit:
         near = any(abs(i - u) <= margin for u in upstream)
+        allocated = next((r for r in blocks if r.contains(i)), None)
+        if allocated is not None and i >= start:
+            i = allocated.high + 1
+            continue
         if i not in local and not near:
             out.append(i)
         i += 1

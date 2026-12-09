@@ -67,3 +67,49 @@ def test_suggest_ids_avoid_upstream(registry):
     used = set(registry.messages_by_id())
     for i in suggest_ids(Dialect("x"), registry, start=42000, count=10):
         assert all(abs(i - u) > 50 for u in used)
+
+
+def _at(i, registry, name="x"):
+    d = Dialect(name, includes=["common.xml"], messages=[Message(i, "MY_MSG", "d", [Field("a", "uint8_t")])])
+    return {x.code: x for x in validate(d, registry)}
+
+
+def test_id_inside_vendor_block_warns(registry):
+    diags = _at(11990, registry)  # ardupilotmega.xml block, unused id
+    assert diags["ID_ALLOCATED"].severity == "warning"
+    assert "ardupilotmega.xml" in diags["ID_ALLOCATED"].message
+
+
+def test_own_block_is_fine(registry):
+    assert "ID_ALLOCATED" not in _at(60040, registry, name="storm32")
+
+
+def test_reserved_next_and_future_blocks(registry):
+    assert "mavlink-military" in _at(53500, registry)["ID_RESERVED"].message
+    assert _at(52615, registry)["ID_NEXT_BLOCK"].severity == "warning"
+    assert _at(55555, registry)["ID_FUTURE_BLOCK"].severity == "info"
+    assert not {k for k in _at(43100, registry) if k.startswith("ID_")}
+
+
+def test_mav_cmd_extension_checked_against_command_blocks(registry):
+    cmd = Enum("MAV_CMD", "", entries=[EnumEntry("MAV_CMD_MY_THING", 42500, "")])
+    d = Dialect("x", includes=["common.xml"], enums=[cmd])
+    diags = {x.code: x for x in validate(d, registry)}
+    assert "ardupilotmega.xml" in diags["ID_ALLOCATED"].message and "command" in diags["ID_ALLOCATED"].message
+
+
+def test_suggest_ids_skip_allocated_blocks(registry):
+    blocks = [r for r in registry.id_ranges if r.what == "messages"]
+    assert blocks, "all.xml range comments should parse"
+    for i in suggest_ids(Dialect("x"), registry, start=52000, count=20):
+        assert not any(r.contains(i) for r in blocks)
+
+
+def test_parse_range_comment():
+    from mavforge.id_ranges import parse_comment
+    rs = parse_comment("""Reserved range of IDs: https://github.com/dronecode/mavlink-military
+    contact: @someone on GitHub
+    messages: 53000 - 53999
+    commands: ? - ?""")
+    assert len(rs) == 1 and rs[0].kind == "reserved" and (rs[0].low, rs[0].high) == (53000, 53999)
+    assert "mavlink-military" in rs[0].owner and "@someone" in rs[0].note
