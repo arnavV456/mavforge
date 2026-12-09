@@ -134,3 +134,15 @@ mavforge/
 - Visual protocol-flow designer
 - Live packet viewer (UDP/serial) using the dialect
 - Field rename detection in `diff`
+
+## License
+
+MAVForge is licensed under the [Apache License 2.0](LICENSE).
+
+Code that MAVForge generates for you (headers, kits, docs, bundles) belongs to you
+and can be used under any license. The MAVLink headers produced through `mavgen`
+are MIT-licensed by the MAVLink project; `pymavlink` itself is LGPL-3.0 and is
+used as an unmodified dependency. Kits you build into PX4 (BSD-3-Clause) or
+QGroundControl (Apache-2.0 / GPL-3.0) become part of those programs, whose own
+licenses govern the combined build.
+
