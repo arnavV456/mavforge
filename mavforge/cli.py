@@ -227,6 +227,16 @@ def cmd_qgc(a):
         print(_c("warning", f"warning: {c} (QGC builds all.xml, so this will not compile)"))
 
 
+def cmd_ardupilot(a):
+    from .integrations import ardupilot, qgc
+    d = _load(a.file)
+    out = Path(a.output)
+    _write_kit(ardupilot.kit(d, Registry()), out)
+    (out / "setup_ardupilot.sh").chmod(0o755)
+    for c in qgc.upstream_conflicts(d, Registry()):
+        print(_c("warning", f"warning: {c} (ArduPilot builds all.xml, so this will not compile)"))
+
+
 def cmd_wireshark(a):
     from .codegen import CodegenError
     from .integrations import wireshark
@@ -247,7 +257,7 @@ def cmd_bundle(a):
     from .bundle import build_bundle
     d = _load(a.file)
     data = build_bundle(d, Registry(), a.lang or ["C", "Python"], include_qgc=not a.no_qgc,
-                        include_wireshark=not a.no_wireshark)
+                        include_wireshark=not a.no_wireshark, include_ardupilot=not a.no_ardupilot)
     out = Path(a.output or f"{d.name}.zip")
     out.write_bytes(data)
     print(f"Wrote {out} ({len(data) // 1024} KiB)")
@@ -339,6 +349,9 @@ def main(argv: list[str] | None = None) -> None:
     s = sub.add_parser("qgc", help="write a QGroundControl kit (fact groups + Fly View panel)")
     s.add_argument("file"); s.add_argument("-o", "--output", default="qgc_kit"); s.set_defaults(fn=cmd_qgc)
 
+    s = sub.add_parser("ardupilot", help="write an ArduPilot kit (firmware setup script + Lua scripting)")
+    s.add_argument("file"); s.add_argument("-o", "--output", default="ardupilot_kit"); s.set_defaults(fn=cmd_ardupilot)
+
     s = sub.add_parser("wireshark", help="write a Wireshark Lua dissector for the dialect")
     s.add_argument("file"); s.add_argument("-o", "--output", default="wireshark")
     s.add_argument("--udp-port", action="append", help="UDP port or range to bind (repeatable; default 14550, 14580, 18570)")
@@ -349,6 +362,7 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("file"); s.add_argument("--lang", action="append"); s.add_argument("-o", "--output")
     s.add_argument("--no-qgc", action="store_true", help="leave out the QGroundControl kit")
     s.add_argument("--no-wireshark", action="store_true", help="leave out the Wireshark dissector")
+    s.add_argument("--no-ardupilot", action="store_true", help="leave out the ArduPilot kit")
     s.set_defaults(fn=cmd_bundle)
 
     s = sub.add_parser("suggest-id", help="suggest free message ids")

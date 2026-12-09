@@ -1,0 +1,131 @@
+"""ArduPilot kit: Lua modules match mavgen, encode like MAVForge, setup script works."""
+
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from mavforge.codec import pack_payload
+from mavforge.integrations import ardupilot
+from mavforge.model import Dialect
+from mavforge.xmlio import to_xml
+
+LUA = shutil.which("lua5.4") or shutil.which("lua")
+
+
+FIXTURE = Path(__file__).parent / "fixtures" / "mf_test.xml"
+
+
+def dialect() -> Dialect:
+    """Two messages (one with arrays, char[] and an extension; one GCS -> vehicle) and a MAV_CMD.
+    The SITL test needs firmware built from this same file."""
+    from mavforge.xmlio import load_dialect
+    return load_dialect(FIXTURE)
+
+
+def test_modules_match_mavgen_for_every_upstream_message(registry, tmp_path):
+    """Our Lua modules equal mavgen's Lua output (plus extensions_start) for ~400 messages."""
+    from pymavlink.generator import mavgen
+    out = tmp_path / "modules" / "MAVLink"
+    mavgen.mavgen(mavgen.Opts(str(out), wire_protocol="2.0", language="Lua", validate=False),
+                  [str(registry.directory / "all.xml")])
+    checked = 0
+    for d in registry.all_dialects:
+        for m in d.messages:
+            path = out / f"mavlink_msg_{m.name}.lua"
+            if not path.exists():  # dialects all.xml leaves out (e.g. paparazzi)
+                continue
+            ref = path.read_text()
+            ours = ardupilot.message_module(m)
+            ours_wo = "\n".join(l for l in ours.splitlines() if ".extensions_start" not in l)
+            assert ours_wo.strip() == ref.strip(), m.name
+            assert (".extensions_start" in ours) == bool(m.extension_fields)
+            checked += 1
+    assert checked > 300
+
+
+def test_kit_files_and_example():
+    files = ardupilot.kit(dialect())
+    assert set(files) == {"mf_test.xml", "setup_ardupilot.sh", "README.md", "scripts/mf_test_example.lua",
+                          "scripts/modules/MAVLink/mavlink_msg_MF_HEALTH.lua",
+                          "scripts/modules/MAVLink/mavlink_msg_MF_PAYLOAD_SET.lua"}
+    lua = files["scripts/mf_test_example.lua"]
+    assert "mavlink:block_command(id)" in lua and "MAV_CMD_MF_SET_GAIN = 43150" in lua
+    assert 'send_all("MF_HEALTH"' in lua and 'send_all("MF_PAYLOAD_SET"' not in lua  # has target_system: inbound
+    assert "MF_HEALTH.extensions_start = 5" in files["scripts/modules/MAVLink/mavlink_msg_MF_HEALTH.lua"]
+    assert "GCS_MAVLINK::handle_message" in files["README.md"]
+
+
+@pytest.mark.skipif(LUA is None, reason="lua not installed")
+def test_lua_compiles_and_encodes_like_mavforge(tmp_path):
+    """Run the module through a minimal copy of ArduPilot's encoder: bytes must equal pack_payload."""
+    d = dialect()
+    m = d.messages[0]
+    mod = tmp_path / "MAVLink"
+    mod.mkdir()
+    (mod / "mavlink_msg_MF_HEALTH.lua").write_text(ardupilot.message_module(m))
+    # The encode() loop below is the field-packing logic of ArduPilot's mavlink_msgs.encode.
+    (tmp_path / "t.lua").write_text(r'''
+package.path = arg[1] .. "/?.lua;" .. package.path
+local map = require("MAVLink/mavlink_msg_MF_HEALTH")
+local msg = { cpu_load = 7, motor_temp = 61.25, vib = { -1, 2, 300 }, state = 1, note = "hello" }
+local fmt, vals = "<", {}
+for i, v in ipairs(map.fields) do
+  local value = msg[v[1]]
+  if value == nil and not (map.extensions_start and i > map.extensions_start) then error("missing " .. v[1]) end
+  if v[3] then
+    fmt = fmt .. string.rep(string.sub(v[2], 2), v[3])
+    for j = 1, v[3] do vals[#vals + 1] = (value or {})[j] or 0 end
+  else
+    fmt = fmt .. string.sub(v[2], 2)
+    if value == nil then value = (string.sub(v[2], 2, 2) == "c") and "" or 0 end
+    vals[#vals + 1] = value
+  end
+end
+io.write((string.gsub(string.pack(fmt, table.unpack(vals)), ".", function(c) return string.format("%02x", c:byte()) end)))
+''')
+    out = subprocess.run([LUA, str(tmp_path / "t.lua"), str(tmp_path)], capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    expected = pack_payload(m, {"cpu_load": 7, "motor_temp": 61.25, "vib": [-1, 2, 300], "state": 1,
+                                "note": "hello", "flight_count": 0})
+    assert out.stdout == expected.hex()
+
+
+@pytest.mark.skipif(not shutil.which("luac5.4") and not shutil.which("luac"), reason="luac not installed")
+def test_example_script_is_valid_lua(tmp_path):
+    f = tmp_path / "x.lua"
+    f.write_text(ardupilot.example_script(dialect()))
+    r = subprocess.run([shutil.which("luac5.4") or shutil.which("luac"), "-p", str(f)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+
+
+def test_setup_script(tmp_path):
+    d = dialect()
+    kit = tmp_path / "kit"
+    for p, t in ardupilot.kit(d).items():
+        (kit / p).parent.mkdir(parents=True, exist_ok=True)
+        (kit / p).write_text(t)
+    os.chmod(kit / "setup_ardupilot.sh", 0o755)
+    ap = tmp_path / "ardupilot"
+    defs = ap / "modules/mavlink/message_definitions/v1.0"
+    defs.mkdir(parents=True)
+    (defs / "all.xml").write_text("<mavlink>\n  <include>ardupilotmega.xml</include>\n  <include>common.xml</include>\n  <messages/>\n</mavlink>\n")
+    apmod = ap / "libraries/AP_Scripting/modules/MAVLink"
+    apmod.mkdir(parents=True)
+    for f in ("mavlink_msgs.lua", "mavlink_msg_COMMAND_LONG.lua", "mavlink_msg_COMMAND_ACK.lua"):
+        (apmod / f).write_text("-- " + f)
+    scripts = tmp_path / "sitl" / "scripts"
+    for _ in range(2):  # idempotent
+        r = subprocess.run(["bash", str(kit / "setup_ardupilot.sh"), str(ap), str(scripts)], capture_output=True, text=True)
+        assert r.returncode == 0, r.stderr
+    allxml = (defs / "all.xml").read_text()
+    assert allxml.count("<include>mf_test.xml</include>") == 1
+    assert allxml.index("common.xml") < allxml.index("mf_test.xml") < allxml.index("<messages/>")
+    assert (defs / "mf_test.xml").read_text() == to_xml(d)
+    names = {p.name for p in (scripts / "modules/MAVLink").iterdir()}
+    assert {"mavlink_msgs.lua", "mavlink_msg_COMMAND_LONG.lua", "mavlink_msg_MF_HEALTH.lua"} <= names
+    assert (scripts / "mf_test_example.lua").exists()
+    r = subprocess.run(["bash", str(kit / "setup_ardupilot.sh"), str(tmp_path / "nope")], capture_output=True, text=True)
+    assert r.returncode != 0 and "not found" in r.stderr

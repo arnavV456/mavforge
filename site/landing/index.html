@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MAVForge: design, check and ship custom MAVLink messages</title>
-<meta name="description" content="An open-source studio for custom MAVLink messages: design, validate against upstream, simulate packets, catch breaking changes in CI, and generate code and kits for PX4, MAVSDK, QGroundControl and Wireshark.">
+<meta name="description" content="An open-source studio for custom MAVLink messages: design, validate against upstream, simulate packets, catch breaking changes in CI, and generate code and kits for ArduPilot, PX4, MAVSDK, QGroundControl and Wireshark.">
 <meta property="og:title" content="MAVForge">
 <meta property="og:description" content="Design, check and ship custom MAVLink messages. Runs in your browser.">
 <meta property="og:image" content="studio.png">
@@ -28,8 +28,8 @@
     <h1>Custom MAVLink messages that work everywhere the first time</h1>
     <p class="lead">MAVForge is an open-source studio for designing MAVLink dialects. It checks them
       against every upstream dialect, shows the bytes on the wire, catches breaking changes in pull
-      requests, and generates the code and integration kits for PX4, MAVSDK, QGroundControl and
-      Wireshark.</p>
+      requests, and generates the code and integration kits for ArduPilot, PX4, MAVSDK, QGroundControl
+      and Wireshark.</p>
     <div class="cta">
       <a class="btn" href="studio/">Open the studio</a>
       <a class="btn ghost" href="https://github.com/arnavV456/mavforge">View on GitHub</a>
@@ -78,8 +78,8 @@
       </article>
       <article>
         <h3>Integration kits</h3>
-        <p>PX4 streams and uORB topics, a typed MAVSDK client with command helpers, a QGroundControl
-          telemetry panel and a Wireshark dissector.</p>
+        <p>ArduPilot (firmware setup and Lua scripts), PX4 streams and uORB topics, a typed MAVSDK
+          client with command helpers, a QGroundControl telemetry panel and a Wireshark dissector.</p>
       </article>
       <article>
         <h3>Advice before you commit</h3>
@@ -133,6 +133,7 @@ jobs:
     <ul class="checks">
       <li>CRC_EXTRA and wire offsets match pymavlink for every message in every upstream dialect.</li>
       <li>Encoded frames are byte-identical to pymavlink and to compiled mavgen C.</li>
+      <li>The ArduPilot Lua kit has been run in ArduCopter SITL: messages both ways and a custom command acknowledged.</li>
       <li>The generated MAVSDK client has been run against a real MAVSDK v4.4 build.</li>
       <li>The Wireshark dissector is loaded into real tshark and decodes every field.</li>
       <li>The QGroundControl code compiles against QGroundControl's own headers.</li>

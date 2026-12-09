@@ -1,0 +1,40 @@
+<?xml version="1.0"?>
+<mavlink>
+  <include>common.xml</include>
+  <version>1</version>
+  <dialect>0</dialect>
+  <enums>
+    <enum name="HEALTH_STATE">
+      <description>Overall health classification.</description>
+      <entry value="0" name="HEALTH_STATE_OK"><description>Nominal.</description></entry>
+      <entry value="1" name="HEALTH_STATE_DEGRADED"><description>Degraded.</description></entry>
+    </enum>
+    <enum name="MAV_CMD">
+      <entry value="43150" name="MAV_CMD_MF_SET_GAIN" hasLocation="false" isDestination="false">
+        <description>Set payload gain.</description>
+        <param index="1" label="Gain" units="dB">Gain to apply.</param>
+        <param index="2" label="Channel">Channel, 0 for all.</param>
+      </entry>
+    </enum>
+  </enums>
+  <messages>
+    <message id="43100" name="MF_HEALTH">
+      <description>Health summary from the vehicle.</description>
+      <field type="uint8_t" name="cpu_load" units="%">CPU load.</field>
+      <field type="float" name="motor_temp" units="degC">Hottest motor.</field>
+      <field type="int16_t[3]" name="vib">Vibration per axis.</field>
+      <field type="uint8_t" name="state" enum="HEALTH_STATE">State.</field>
+      <field type="char[12]" name="note">Note.</field>
+      <extensions/>
+      <field type="uint16_t" name="flight_count">Flights.</field>
+    </message>
+    <message id="43101" name="MF_PAYLOAD_SET">
+      <description>Ground station tells the payload what to do.</description>
+      <field type="uint8_t" name="target_system">System ID.</field>
+      <field type="uint8_t" name="target_component">Component ID.</field>
+      <field type="uint32_t" name="token">Request token.</field>
+      <field type="double" name="value">Value to apply.</field>
+      <field type="char[8]" name="tag">Tag.</field>
+    </message>
+  </messages>
+</mavlink>

@@ -11,7 +11,7 @@ from pathlib import Path
 from . import docs
 from .codec import sample_values
 from .codegen import generate
-from .integrations import mavsdk, px4, qgc, wireshark
+from .integrations import ardupilot, mavsdk, px4, qgc, wireshark
 from .integrations.common import sendable_fields
 from .model import Dialect
 from .registry import Registry
@@ -46,7 +46,8 @@ def python_example(d: Dialect) -> str:
         "",
         f"Put generated/python/{d.name}.py next to this script (or on PYTHONPATH).",
         '"""',
-        "import sys, time",
+        "import os, sys, time",
+        "os.environ.setdefault('MAVLINK20', '1')  # MAVLink 2 (needed for ids > 255)",
         "from pathlib import Path",
         "",
         "sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'generated' / 'python'))",
@@ -56,6 +57,7 @@ def python_example(d: Dialect) -> str:
         "conn = mavutil.mavlink_connection(sys.argv[1] if len(sys.argv) > 1 else 'udpout:127.0.0.1:14550',",
         "                                  source_system=1, source_component=191)",
         "conn.mav = dialect.MAVLink(conn, srcSystem=1, srcComponent=191)",
+        "conn.first_byte = False  # otherwise mavutil swaps in its default dialect on the first packet",
         "",
         "while True:",
     ]
@@ -87,6 +89,7 @@ Generated with MAVForge. Everything here derives from
 | `definitions/{d.name}.xml` | The dialect (source of truth) |
 | `generated/` | mavgen output: {", ".join(languages) or "none selected"} |
 | `docs/{d.name}.md` / `.html` | Message reference, wire layout, example packets |
+| `integrations/ardupilot/` | `setup_ardupilot.sh` to build the dialect into ArduPilot, Lua modules and an example script |
 | `integrations/px4/` | uORB messages, MAVLink streams, receiver handlers, step-by-step guide |
 | `integrations/mavsdk/` | Typed C++ client over MAVSDK `MavlinkDirect` |
 | `integrations/qgc/` | QGroundControl overlay: fact groups, Fly View panel, `setup_qgc.sh` |
@@ -104,7 +107,7 @@ mavforge generate definitions/{d.name}.xml --lang C --lang Python -o generated
 
 def build_bundle(d: Dialect, registry: Registry | None, languages: list[str],
                  include_px4: bool = True, include_mavsdk: bool = True, include_qgc: bool = True,
-                 include_wireshark: bool = True) -> bytes:
+                 include_wireshark: bool = True, include_ardupilot: bool = True) -> bytes:
     buf = io.BytesIO()
     root = d.name
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
@@ -125,6 +128,9 @@ def build_bundle(d: Dialect, registry: Registry | None, languages: list[str],
         if include_px4:
             for p, t in px4.kit(d).items():
                 put(f"integrations/px4/{p}", t)
+        if include_ardupilot:
+            for p, t in ardupilot.kit(d, registry).items():
+                put(f"integrations/ardupilot/{p}", t, 0o755 if p.endswith(".sh") else 0o644)
         if include_mavsdk:
             for p, t in mavsdk.kit(d).items():
                 put(f"integrations/mavsdk/{p}", t)
