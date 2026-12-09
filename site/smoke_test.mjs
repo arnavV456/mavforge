@@ -41,7 +41,8 @@ check(sim.hex.startsWith("FD") && sim.decoded.crc_ok !== false, "encodes a MAVLi
 const gen = api("POST", "generate", { dialect, languages: ["C", "Python"] });
 check(gen.status === 200 && gen.type === "application/zip", `generates a bundle (${gen.data.length} bytes)`);
 const names = gen.data.toString("latin1");
-for (const f of ["generated/python/drone_health.py", "integrations/ardupilot/setup_ardupilot.sh", "generated/c/drone_health/mavlink.h",
+for (const f of ["generated/python/drone_health.py", "integrations/ardupilot/setup_ardupilot.sh",
+  "integrations/missionplanner/MavforgeDroneHealthPlugin.cs", "generated/c/drone_health/mavlink.h",
   "integrations/wireshark/drone_health.lua", "integrations/mavsdk/drone_health_client.hpp"]) {
   check(names.includes(f), `bundle contains ${f}`);
 }

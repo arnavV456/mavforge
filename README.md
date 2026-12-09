@@ -24,6 +24,7 @@ from one project file, with a web studio and a CLI.
 | CI check: validation plus compatibility against a git ref, with PR annotations, SARIF, a reusable GitHub Action and pre-commit hooks | | `check` |
 | Dialect manager: merge files, report duplicate IDs, names and enum clashes | ✓ | `merge` |
 | ArduPilot kit: script that builds the dialect into the firmware, Lua message modules and an example script (send, receive, custom `MAV_CMD`s), C++ hooks | ✓ | `ardupilot` |
+| Mission Planner plugin: one `.cs` file that makes Mission Planner decode, show (Quick tab, live window, MAVLink Inspector) and send the dialect, no rebuild | ✓ | `missionplanner` |
 | PX4 kit: uORB `.msg`, `MavlinkStream` class, receiver handler, step-by-step guide | ✓ | `px4` |
 | MAVSDK kit: typed C++ client over `MavlinkDirect` (runtime XML, so no MAVSDK rebuild), with typed helpers for custom `MAV_CMD`s | ✓ | `mavsdk` |
 | QGroundControl kit: Fly View panel with live values and sparklines, per-message fact groups, `setup_qgc.sh` to build QGC with the dialect | ✓ | `qgc` |
@@ -55,6 +56,7 @@ mavforge check definitions/ --against origin/main    # CI: validate + compatibil
 mavforge advise examples/drone_health.xml            # could a standard message do this?
 mavforge merge company.xml camera.xml -o merged.xml
 mavforge ardupilot examples/drone_health.xml -o ap_kit # then: ap_kit/setup_ardupilot.sh /path/to/ardupilot
+mavforge missionplanner examples/drone_health.xml -o mp_plugin   # copy the .cs into Mission Planner's plugins folder
 mavforge px4 examples/drone_health.xml -o px4_kit
 mavforge mavsdk examples/drone_health.xml -o mavsdk_kit
 mavforge qgc examples/drone_health.xml -o qgc_kit   # then: qgc_kit/setup_qgc.sh /path/to/qgroundcontrol
@@ -140,6 +142,19 @@ into the firmware, so the kit has two parts:
 The README in the kit has the C++ equivalents (`GCS_MAVLINK::handle_message` and
 `gcs().send_to_active_channels`).
 
+## Mission Planner
+
+`mavforge missionplanner` writes one C# file. Copy it into Mission Planner's
+`plugins` folder and restart: Mission Planner compiles plugins at start-up, so
+there is nothing to build. The plugin adds the dialect to Mission Planner's
+message table (`MAVLink.MAVLINK_MESSAGE_INFOS`), after which the messages:
+
+- pass the CRC check instead of being dropped, and appear by name with every field
+  in the MAVLink Inspector;
+- fill Mission Planner's custom fields (Quick tab) with their numeric values;
+- are listed live in a window from the Flight Data map's right-click menu;
+- can be sent with `Send.Packet(...)`, and custom `MAV_CMD`s with typed helpers.
+
 ## Wireshark
 
 `mavforge wireshark` runs mavgen's Wireshark target for the dialect (and its
@@ -174,6 +189,12 @@ against itself:
   reaches the ground station, a GCS message reaches the script, and a custom
   `MAV_CMD` is acknowledged by the script. The README's C++ snippets were compiled
   inside ArduPilot (with its `-Werror` flags).
+- Mission Planner (in CI): Mission Planner's MAVLink library is built from its
+  source. Without the plugin it drops the dialect's frames; after `Register()` it
+  decodes every field, and its own encoder re-creates MAVForge's frames byte for
+  byte. The whole plugin, UI included, compiles for .NET Framework 4.7.2 with C# 7.3
+  against that library and stand-ins for Mission Planner's host API whose signatures
+  are copied from its source.
 - The Wireshark dissector is loaded into real `tshark`, which must decode
   MAVForge-encoded frames field by field (units, enum names, text) on the
   configured port only.
@@ -208,7 +229,7 @@ mavforge/
   merge.py       dialect manager
   docs.py        Markdown / HTML docs
   codegen.py     drives pymavlink's mavgen
-  integrations/  ardupilot.py, px4.py, mavsdk.py, qgc.py, wireshark.py
+  integrations/  ardupilot.py, missionplanner.py, px4.py, mavsdk.py, qgc.py, wireshark.py
   bundle.py      zip export
   cli.py         `mavforge` command
   api.py         studio API as plain functions (shared by server.py and the browser build)
@@ -241,7 +262,6 @@ python -m http.server -d _site 8080
 
 ## Roadmap
 
-- Mission Planner plugin for custom messages
 - Live packet inspector (UDP/serial) that explains decode failures
 - MAVLink 2 signing assistant and link-budget planner
 - MAV_CMD designer

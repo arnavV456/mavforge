@@ -237,6 +237,11 @@ def cmd_ardupilot(a):
         print(_c("warning", f"warning: {c} (ArduPilot builds all.xml, so this will not compile)"))
 
 
+def cmd_missionplanner(a):
+    from .integrations import missionplanner
+    _write_kit(missionplanner.kit(_load(a.file)), Path(a.output))
+
+
 def cmd_wireshark(a):
     from .codegen import CodegenError
     from .integrations import wireshark
@@ -257,7 +262,8 @@ def cmd_bundle(a):
     from .bundle import build_bundle
     d = _load(a.file)
     data = build_bundle(d, Registry(), a.lang or ["C", "Python"], include_qgc=not a.no_qgc,
-                        include_wireshark=not a.no_wireshark, include_ardupilot=not a.no_ardupilot)
+                        include_wireshark=not a.no_wireshark, include_ardupilot=not a.no_ardupilot,
+                        include_missionplanner=not a.no_missionplanner)
     out = Path(a.output or f"{d.name}.zip")
     out.write_bytes(data)
     print(f"Wrote {out} ({len(data) // 1024} KiB)")
@@ -352,6 +358,9 @@ def main(argv: list[str] | None = None) -> None:
     s = sub.add_parser("ardupilot", help="write an ArduPilot kit (firmware setup script + Lua scripting)")
     s.add_argument("file"); s.add_argument("-o", "--output", default="ardupilot_kit"); s.set_defaults(fn=cmd_ardupilot)
 
+    s = sub.add_parser("missionplanner", help="write a Mission Planner plugin (.cs, no rebuild needed)")
+    s.add_argument("file"); s.add_argument("-o", "--output", default="missionplanner_plugin"); s.set_defaults(fn=cmd_missionplanner)
+
     s = sub.add_parser("wireshark", help="write a Wireshark Lua dissector for the dialect")
     s.add_argument("file"); s.add_argument("-o", "--output", default="wireshark")
     s.add_argument("--udp-port", action="append", help="UDP port or range to bind (repeatable; default 14550, 14580, 18570)")
@@ -363,6 +372,7 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("--no-qgc", action="store_true", help="leave out the QGroundControl kit")
     s.add_argument("--no-wireshark", action="store_true", help="leave out the Wireshark dissector")
     s.add_argument("--no-ardupilot", action="store_true", help="leave out the ArduPilot kit")
+    s.add_argument("--no-missionplanner", action="store_true", help="leave out the Mission Planner plugin")
     s.set_defaults(fn=cmd_bundle)
 
     s = sub.add_parser("suggest-id", help="suggest free message ids")

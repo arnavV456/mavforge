@@ -11,7 +11,7 @@ from pathlib import Path
 from . import docs
 from .codec import sample_values
 from .codegen import generate
-from .integrations import ardupilot, mavsdk, px4, qgc, wireshark
+from .integrations import ardupilot, mavsdk, missionplanner, px4, qgc, wireshark
 from .integrations.common import sendable_fields
 from .model import Dialect
 from .registry import Registry
@@ -90,6 +90,7 @@ Generated with MAVForge. Everything here derives from
 | `generated/` | mavgen output: {", ".join(languages) or "none selected"} |
 | `docs/{d.name}.md` / `.html` | Message reference, wire layout, example packets |
 | `integrations/ardupilot/` | `setup_ardupilot.sh` to build the dialect into ArduPilot, Lua modules and an example script |
+| `integrations/missionplanner/` | Mission Planner plugin (`.cs`): decodes, shows and sends the dialect |
 | `integrations/px4/` | uORB messages, MAVLink streams, receiver handlers, step-by-step guide |
 | `integrations/mavsdk/` | Typed C++ client over MAVSDK `MavlinkDirect` |
 | `integrations/qgc/` | QGroundControl overlay: fact groups, Fly View panel, `setup_qgc.sh` |
@@ -107,7 +108,8 @@ mavforge generate definitions/{d.name}.xml --lang C --lang Python -o generated
 
 def build_bundle(d: Dialect, registry: Registry | None, languages: list[str],
                  include_px4: bool = True, include_mavsdk: bool = True, include_qgc: bool = True,
-                 include_wireshark: bool = True, include_ardupilot: bool = True) -> bytes:
+                 include_wireshark: bool = True, include_ardupilot: bool = True,
+                 include_missionplanner: bool = True) -> bytes:
     buf = io.BytesIO()
     root = d.name
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
@@ -131,6 +133,9 @@ def build_bundle(d: Dialect, registry: Registry | None, languages: list[str],
         if include_ardupilot:
             for p, t in ardupilot.kit(d, registry).items():
                 put(f"integrations/ardupilot/{p}", t, 0o755 if p.endswith(".sh") else 0o644)
+        if include_missionplanner:
+            for p, t in missionplanner.kit(d).items():
+                put(f"integrations/missionplanner/{p}", t)
         if include_mavsdk:
             for p, t in mavsdk.kit(d).items():
                 put(f"integrations/mavsdk/{p}", t)

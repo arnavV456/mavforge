@@ -206,7 +206,8 @@ def generate(registry: Registry, query: dict, body: dict) -> Raw:
     flag = lambda k: bool(body.get(k, True))  # noqa: E731
     try:
         data = build_bundle(d, registry, list(body.get("languages", ["C", "Python"])),
-                            flag("px4"), flag("mavsdk"), flag("qgc"), flag("wireshark"), flag("ardupilot"))
+                            flag("px4"), flag("mavsdk"), flag("qgc"), flag("wireshark"), flag("ardupilot"),
+                            flag("missionplanner"))
     except CodegenError as e:
         raise ApiError(400, f"{e}\n{e.log}")
     return Raw(data, "application/zip", f"{d.name}.zip")

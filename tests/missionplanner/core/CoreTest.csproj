@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Runs the generated plugin's core against Mission Planner's real MAVLink library.
+       Usage: dotnet run -p:MissionPlannerDir=DIR -p:PluginFile=FILE (then the frames file) -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <DefineConstants>$(DefineConstants);MAVFORGE_CORE_ONLY</DefineConstants>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(PluginFile)" />
+    <ProjectReference Include="$(MissionPlannerDir)/ExtLibs/Mavlink/MAVLink.csproj" />
+  </ItemGroup>
+</Project>

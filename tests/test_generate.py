@@ -93,7 +93,8 @@ def test_bundle(example, registry):
               "integrations/qgc/setup_qgc.sh", "integrations/qgc/custom/qml/FlyViewCustomLayer.qml",
               "integrations/wireshark/drone_health.lua", "integrations/wireshark/README.md",
               "integrations/ardupilot/setup_ardupilot.sh", "integrations/ardupilot/scripts/drone_health_example.lua",
-              "integrations/ardupilot/scripts/modules/MAVLink/mavlink_msg_DRONE_HEALTH.lua"]:
+              "integrations/ardupilot/scripts/modules/MAVLink/mavlink_msg_DRONE_HEALTH.lua",
+              "integrations/missionplanner/MavforgeDroneHealthPlugin.cs"]:
         assert f"drone_health/{p}" in names, p
     assert json.loads(z.read("drone_health/mavforge.json"))["name"] == "drone_health"
     assert (z.getinfo("drone_health/integrations/qgc/setup_qgc.sh").external_attr >> 16) & 0o111  # executable

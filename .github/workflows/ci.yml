@@ -20,6 +20,28 @@ jobs:
       - run: sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q tshark lua5.4
       - run: python -m pytest -q
 
+  missionplanner:
+    # Builds Mission Planner's real MAVLink library from its source and checks the
+    # generated plugin against it (decode, re-encode, full plugin compile for net472).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - run: python -m pip install -e ".[dev]"
+      - run: mavforge fetch-definitions
+      - name: Fetch Mission Planner's MAVLink library
+        run: |
+          git clone -q --depth 1 --filter=blob:none --sparse https://github.com/ArduPilot/MissionPlanner.git "$RUNNER_TEMP/mp"
+          git -C "$RUNNER_TEMP/mp" sparse-checkout set ExtLibs/Mavlink
+      - run: python -m pytest -q tests/test_missionplanner.py
+        env:
+          MISSIONPLANNER_DIR: ${{ runner.temp }}/mp
+
   dialect-check:
     # Dogfood the published action on the example dialect.
     runs-on: ubuntu-latest
