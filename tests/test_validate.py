@@ -113,3 +113,36 @@ def test_parse_range_comment():
     commands: ? - ?""")
     assert len(rs) == 1 and rs[0].kind == "reserved" and (rs[0].low, rs[0].high) == (53000, 53999)
     assert "mavlink-military" in rs[0].owner and "@someone" in rs[0].note
+
+
+def _advice(fields, registry=None, **kw):
+    d = Dialect("x", includes=["common.xml"] if registry else [],
+                messages=[Message(43001, "MY_MSG", "d", fields)])
+    return {x.code: x for x in validate(d, registry) if x.code.startswith("ADVISE_")}
+
+
+def test_advise_single_value():
+    a = _advice([Field("time_boot_ms", "uint32_t", units="ms"), Field("rpm", "float")])
+    assert set(a) == {"ADVISE_NAMED_VALUE"} and "NAMED_VALUE_FLOAT" in a["ADVISE_NAMED_VALUE"].message
+    a = _advice([Field("count", "int32_t")])
+    assert "NAMED_VALUE_INT" in a["ADVISE_NAMED_VALUE"].message
+
+
+def test_advise_small_vectors_and_arrays():
+    assert set(_advice([Field("ax", "float"), Field("ay", "float")])) == {"ADVISE_DEBUG_VECT"}
+    assert set(_advice([Field("v", "float[12]")])) == {"ADVISE_DEBUG_FLOAT_ARRAY"}
+    assert set(_advice([Field("len", "uint8_t"), Field("data", "uint8_t[100]")])) == {"ADVISE_TUNNEL"}
+    assert set(_advice([Field("msg", "char[40]")])) == {"ADVISE_STATUSTEXT"}
+
+
+def test_no_advice_for_rich_messages(example, registry):
+    assert not [x for x in validate(example, registry) if x.code.startswith("ADVISE_")]
+    # enums and doubles mean a custom message is justified
+    assert not _advice([Field("a", "double"), Field("b", "double")])
+    assert not _advice([Field("mode", "uint8_t", enum="HEALTH_STATE")])
+
+
+def test_advise_similar_upstream(registry):
+    a = _advice([Field("voltages", "uint16_t[10]"), Field("current_battery", "int16_t"),
+                 Field("battery_remaining", "int8_t"), Field("temperature", "int16_t")], registry)
+    assert "BATTERY_STATUS" in a["ADVISE_SIMILAR_UPSTREAM"].message

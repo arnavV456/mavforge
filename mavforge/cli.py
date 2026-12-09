@@ -99,6 +99,17 @@ def cmd_check(a):
     sys.exit(code)
 
 
+def cmd_advise(a):
+    d = _load(a.file)
+    items = [x for x in validate(d, Registry()) if x.code.startswith("ADVISE_")]
+    if not items:
+        print("No suggestions: these messages look like they need to be custom.")
+        return
+    for x in items:
+        print(f"{_c('info', 'advice')} {x.message}")
+        print(_c("dim", f"       {x.hint}"))
+
+
 def cmd_info(a):
     d = _load(a.file)
     for m in d.messages:
@@ -284,6 +295,9 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("--fetch-definitions", action="store_true", help="download upstream definitions if missing")
     s.add_argument("-v", "--verbose", action="store_true", help="include informational notes from the validator")
     s.set_defaults(fn=cmd_check)
+
+    s = sub.add_parser("advise", help="suggest standard messages that could replace custom ones")
+    s.add_argument("file"); s.set_defaults(fn=cmd_advise)
 
     s = sub.add_parser("info", help="show CRC_EXTRA, sizes and wire layout")
     s.add_argument("file"); s.set_defaults(fn=cmd_info)

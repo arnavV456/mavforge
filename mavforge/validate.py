@@ -14,6 +14,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from . import id_ranges as idr
+from .advisor import advise
 from .crc import crc_extra
 from .model import MAX_FIELDS, MAX_MESSAGE_ID, MAX_PAYLOAD, Dialect, Enum, Message
 from .registry import Registry
@@ -331,6 +332,11 @@ def validate(d: Dialect, registry: Registry | None = None) -> list[Diagnostic]:
                 if ent.value is not None:
                     _check_allocation(ctx, d, "commands", ent.value, ent.name,
                                       f"enums[{ei}].entries[{j}]", registry)
+
+    upstream = ([pair for pairs in all_by_name.values() for pair in pairs]
+                if all_by_name else None)
+    for mi, a in advise(d, upstream):
+        ctx.add("info", a.code, a.message, f"messages[{mi}]", a.hint)
 
     # CRC_EXTRA collisions are legal but worth knowing about when ids are close.
     order = {"error": 0, "warning": 1, "info": 2}
