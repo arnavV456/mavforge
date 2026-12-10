@@ -64,6 +64,17 @@ def bundle(registry, tmp_path_factory):
     assert not os.path.exists(CANARY), "text from the project was executed"
 
 
+def _have_json():
+    if not shutil.which("g++"):
+        return False
+    r = subprocess.run(["g++", "-std=c++17", "-x", "c++", "-fsyntax-only", "-"],
+                       input="#include <nlohmann/json.hpp>\n", text=True, capture_output=True)
+    return r.returncode == 0
+
+
+needs_json = pytest.mark.skipif(not _have_json(), reason="g++ or nlohmann/json not installed")
+
+
 def run(cmd, **kw):
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=600, **kw)
     assert r.returncode == 0, (r.stdout + r.stderr)[-3000:]
@@ -101,13 +112,13 @@ def test_lua_everywhere(bundle):
     assert "\n-- injected lua" not in script and "\nsecond line" not in script
 
 
-@pytest.mark.skipif(not shutil.which("g++"), reason="g++ not installed")
+@needs_json
 def test_mavsdk_client(bundle):
     run(["g++", "-std=c++17", "-fsyntax-only", "-Wall", "-Wextra", "-Werror", "-I", str(HERE / "stubs"),
          "-I", str(bundle / "integrations/mavsdk"), str(bundle / "integrations/mavsdk/example.cpp")])
 
 
-@pytest.mark.skipif(not shutil.which("g++"), reason="g++ not installed")
+@needs_json
 def test_mavsdk_embedded_xml_is_intact(bundle, tmp_path):
     """The raw string must hold the dialect XML exactly (nothing cut off by a delimiter)."""
     (tmp_path / "t.cpp").write_text('#include <cstdio>\n#include "hostile_client.hpp"\n'
