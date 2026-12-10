@@ -6,7 +6,7 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     strategy:
       matrix:
         python-version: ["3.10", "3.13"]
@@ -23,7 +23,7 @@ jobs:
   missionplanner:
     # Builds Mission Planner's real MAVLink library from its source and checks the
     # generated plugin against it (decode, re-encode, full plugin compile for net472).
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -44,7 +44,7 @@ jobs:
 
   dialect-check:
     # Dogfood the published action on the example dialect.
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
