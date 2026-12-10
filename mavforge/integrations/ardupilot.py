@@ -20,7 +20,7 @@ from ..model import Dialect, EnumEntry, Message
 from ..registry import Registry
 from ..wire import ordered_fields
 from ..xmlio import to_xml
-from .common import sendable_fields
+from .common import code_safe, sendable_fields
 
 # Lua string.pack formats, as mavgen's Lua target writes them.
 LUA_FMT = {
@@ -387,6 +387,7 @@ Wireshark dissector (`mavforge wireshark`) decodes it on the wire.
 
 
 def kit(d: Dialect, registry: Registry | None = None) -> dict[str, str]:
+    d = code_safe(d)
     from .qgc import upstream_conflicts  # ArduPilot and QGC both build all.xml
     conflicts = upstream_conflicts(d, registry) if registry is not None else []
     files = {

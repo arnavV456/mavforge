@@ -31,6 +31,17 @@ def _load(path: str) -> Dialect:
         sys.exit(f"error: {e}")
 
 
+def _load_valid(path: str) -> Dialect:
+    """Load a dialect for code or kit generation; refuse it if it has validation errors."""
+    d = _load(path)
+    errors = [x for x in validate(d, Registry()) if x.severity == "error"]
+    if errors:
+        for x in errors:
+            print(f"{_c('error', 'ERROR')} {x.code}: {x.message}", file=sys.stderr)
+        sys.exit(f"error: fix the {len(errors)} validation error(s) above first (mavforge validate {path})")
+    return d
+
+
 def _parse_value(text: str):
     t = text.strip()
     if t.startswith("["):
@@ -157,7 +168,7 @@ def cmd_decode(a):
 
 def cmd_generate(a):
     from .codegen import CodegenError, generate
-    d = _load(a.file)
+    d = _load_valid(a.file)
     try:
         res = generate(d, Registry(), a.lang or ["C", "Python"], Path(a.output), a.wire_protocol)
     except CodegenError as e:
@@ -169,7 +180,7 @@ def cmd_generate(a):
 
 def cmd_docs(a):
     from . import docs
-    d = _load(a.file)
+    d = _load_valid(a.file)
     out = Path(a.output)
     out.mkdir(parents=True, exist_ok=True)
     (out / f"{d.name}.md").write_text(docs.to_markdown(d))
@@ -209,17 +220,17 @@ def _write_kit(files: dict[str, str], out: Path):
 
 def cmd_px4(a):
     from .integrations import px4
-    _write_kit(px4.kit(_load(a.file)), Path(a.output))
+    _write_kit(px4.kit(_load_valid(a.file)), Path(a.output))
 
 
 def cmd_mavsdk(a):
     from .integrations import mavsdk
-    _write_kit(mavsdk.kit(_load(a.file)), Path(a.output))
+    _write_kit(mavsdk.kit(_load_valid(a.file)), Path(a.output))
 
 
 def cmd_qgc(a):
     from .integrations import qgc
-    d = _load(a.file)
+    d = _load_valid(a.file)
     out = Path(a.output)
     _write_kit(qgc.kit(d, Registry()), out)
     (out / "setup_qgc.sh").chmod(0o755)
@@ -229,7 +240,7 @@ def cmd_qgc(a):
 
 def cmd_ardupilot(a):
     from .integrations import ardupilot, qgc
-    d = _load(a.file)
+    d = _load_valid(a.file)
     out = Path(a.output)
     _write_kit(ardupilot.kit(d, Registry()), out)
     (out / "setup_ardupilot.sh").chmod(0o755)
@@ -239,13 +250,13 @@ def cmd_ardupilot(a):
 
 def cmd_missionplanner(a):
     from .integrations import missionplanner
-    _write_kit(missionplanner.kit(_load(a.file)), Path(a.output))
+    _write_kit(missionplanner.kit(_load_valid(a.file)), Path(a.output))
 
 
 def cmd_wireshark(a):
     from .codegen import CodegenError
     from .integrations import wireshark
-    d = _load(a.file)
+    d = _load_valid(a.file)
     udp = a.udp_port or list(wireshark.DEFAULT_UDP_PORTS)
     tcp = a.tcp_port or list(wireshark.DEFAULT_TCP_PORTS)
     try:
@@ -260,10 +271,15 @@ def cmd_wireshark(a):
 
 def cmd_bundle(a):
     from .bundle import build_bundle
-    d = _load(a.file)
-    data = build_bundle(d, Registry(), a.lang or ["C", "Python"], include_qgc=not a.no_qgc,
-                        include_wireshark=not a.no_wireshark, include_ardupilot=not a.no_ardupilot,
-                        include_missionplanner=not a.no_missionplanner)
+    d = _load_valid(a.file)
+    from .codegen import CodegenError
+    try:
+        data = build_bundle(d, Registry(), a.lang or ["C", "Python"], include_qgc=not a.no_qgc,
+                            include_wireshark=not a.no_wireshark, include_ardupilot=not a.no_ardupilot,
+                            include_missionplanner=not a.no_missionplanner)
+    except CodegenError as e:
+        print(e.log, file=sys.stderr)
+        sys.exit(f"error: {e}")
     out = Path(a.output or f"{d.name}.zip")
     out.write_bytes(data)
     print(f"Wrote {out} ({len(data) // 1024} KiB)")

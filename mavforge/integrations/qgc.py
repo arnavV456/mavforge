@@ -23,7 +23,7 @@ import json
 from ..model import Dialect, Field, Message
 from ..registry import Registry
 from ..xmlio import to_xml
-from .common import pascal, sendable_fields
+from .common import code_safe, pascal, sendable_fields
 
 FACT_TYPE = {
     "int8_t": "Int8", "uint8_t": "Uint8", "int16_t": "Int16", "uint16_t": "Uint16",
@@ -759,6 +759,7 @@ def upstream_conflicts(d: Dialect, registry: Registry | None) -> list[str]:
 
 
 def kit(d: Dialect, registry: Registry | None = None) -> dict[str, str]:
+    d = code_safe(d)
     files = {
         "README.md": readme(d, upstream_conflicts(d, registry)),
         "setup_qgc.sh": setup_script(d),

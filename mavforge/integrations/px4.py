@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ..model import Dialect, Message
-from .common import pascal, sendable_fields
+from .common import code_safe, pascal, sendable_fields
 
 UORB = {
     "int8_t": "int8", "uint8_t": "uint8", "int16_t": "int16", "uint16_t": "uint16",
@@ -188,6 +188,7 @@ publish that topic: a module of yours, or the receiver handler above.
 
 
 def kit(d: Dialect) -> dict[str, str]:
+    d = code_safe(d)
     files = {"README.md": readme(d), f"{d.name}.xml": None}
     for m in d.messages:
         files[f"msg/{pascal(m.name)}.msg"] = uorb_msg(d, m)

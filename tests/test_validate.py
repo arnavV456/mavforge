@@ -146,3 +146,18 @@ def test_advise_similar_upstream(registry):
     a = _advice([Field("voltages", "uint16_t[10]"), Field("current_battery", "int16_t"),
                  Field("battery_remaining", "int8_t"), Field("temperature", "int16_t")], registry)
     assert "BATTERY_STATUS" in a["ADVISE_SIMILAR_UPSTREAM"].message
+
+
+def test_text_rules_do_not_flag_any_upstream_dialect(registry):
+    for d in registry.all_dialects:
+        hits = [x.code for x in validate(d, None) if x.code.startswith("TEXT_")]
+        assert not hits, (d.name, hits)
+
+
+def test_text_rules():
+    from mavforge.model import EnumEntry
+    bad = Dialect("x", messages=[Message(43001, "M", "ends a */ comment", [Field("a", "uint8_t", "back\\\\slash", units='"q"')])],
+                  enums=[Enum("E", 'says "hi"', entries=[EnumEntry("E_A", 0, "uses ${var}")])])
+    got = {x.code for x in validate(bad)}
+    assert {"TEXT_COMMENT_END", "TEXT_BACKSLASH", "TEXT_QUOTE", "TEXT_TEMPLATE_SYNTAX"} <= got
+    assert "DIALECT_EMPTY" in codes(Dialect("empty"))
