@@ -9,3 +9,4 @@ docs_out/
 .venv/
 _site/
 media/
+.hypothesis/

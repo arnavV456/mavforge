@@ -81,7 +81,7 @@ def generate(d: Dialect, registry: Registry | None, languages: list[str], out_di
             try:
                 with contextlib.redirect_stdout(log), contextlib.redirect_stderr(log):
                     ok = mavgen.mavgen(opts, [str(xml_path)])
-            except Exception as ex:  # mavparse raises on schema/semantic errors
+            except (Exception, SystemExit) as ex:  # mavparse raises, or exits, on schema/semantic errors
                 raise CodegenError(f"mavgen failed for {lang}: {ex}", log.getvalue()) from ex
             if ok is False:
                 raise CodegenError(f"mavgen reported errors for {lang}", log.getvalue())

@@ -243,6 +243,9 @@ def _check_allocation(ctx: _Ctx, d: Dialect, what: str, value: int, name: str,
 def validate(d: Dialect, registry: Registry | None = None) -> list[Diagnostic]:
     ctx = _Ctx()
 
+    if not d.messages and not d.enums:
+        ctx.add("error", "DIALECT_EMPTY", "The dialect has no messages or enums", "name",
+                "Add a message (or an enum) before generating code.")
     if not re.match(r"^[A-Za-z][A-Za-z0-9_]*$", d.name or ""):
         ctx.add("error", "DIALECT_NAME", f"Dialect name '{d.name}' must be a valid identifier (it becomes a file and module name)", "name")
 

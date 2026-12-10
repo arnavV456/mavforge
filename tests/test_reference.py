@@ -78,3 +78,36 @@ def test_v1_and_arrays_match_pymavlink(registry, tmp_path):
                                            flag=7, big=vals["big"], v=3).pack(mav, force_mavlink1=v1)
         ours = encode(m, vals, version=1 if v1 else 2, sysid=3, compid=4, mavlink_version=3).data
         assert ours == ref, "v1" if v1 else "v2"
+
+
+@pytest.mark.skipif(__import__("shutil").which("gcc") is None, reason="gcc not installed")
+def test_mavlink1_drops_extensions_like_the_c_library(tmp_path):
+    """Over MAVLink 1, extension fields are not sent. The C library (ArduPilot, PX4) does
+    this; pymavlink's force_mavlink1 does not, so the C library is the reference here."""
+    import subprocess
+    d = Dialect("v1ext", messages=[Message(1, "MSG_A", "t", [
+        Field("a", "uint8_t"), Field("b", "uint16_t"), Field("q", "float[2]"),
+        Field("e", "uint8_t", extension=True), Field("f", "int32_t", extension=True)])], version=3)
+    generate(d, None, ["C"], tmp_path)
+    (tmp_path / "t.c").write_text(r'''
+#include <stdio.h>
+#include "v1ext/mavlink.h"
+int main(void) {
+  mavlink_message_t m; uint8_t buf[300]; const float q[2] = {1.5f, -2.0f};
+  for (int v1 = 0; v1 < 2; v1++) {
+    mavlink_status_t *st = mavlink_get_channel_status(MAVLINK_COMM_0);
+    if (v1) st->flags |= MAVLINK_STATUS_FLAG_OUT_MAVLINK1; else st->flags &= ~MAVLINK_STATUS_FLAG_OUT_MAVLINK1;
+    st->current_tx_seq = 7;
+    mavlink_msg_msg_a_pack_chan(3, 4, MAVLINK_COMM_0, &m, 9, 1000, q, 5, -6);
+    uint16_t n = mavlink_msg_to_send_buffer(buf, &m);
+    for (int i = 0; i < n; i++) printf("%02x", buf[i]); printf("\n");
+  }
+  return 0;
+}''')
+    exe = tmp_path / "t"
+    subprocess.run(["gcc", "-I", str(tmp_path / "c"), str(tmp_path / "t.c"), "-o", str(exe)], check=True)
+    v2_ref, v1_ref = subprocess.run([str(exe)], capture_output=True, text=True, check=True).stdout.split()
+    m = d.messages[0]
+    vals = {"a": 9, "b": 1000, "q": [1.5, -2.0], "e": 5, "f": -6}
+    assert encode(m, vals, version=2, seq=7, sysid=3, compid=4).hex.replace(" ", "").lower() == v2_ref
+    assert encode(m, vals, version=1, seq=7, sysid=3, compid=4).hex.replace(" ", "").lower() == v1_ref

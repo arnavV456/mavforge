@@ -17,7 +17,7 @@ from functools import cached_property
 from pathlib import Path
 
 from .id_ranges import IdRange, parse_all_xml
-from .model import Dialect, Enum, Message
+from .model import INCLUDE_RE, Dialect, Enum, Message
 from .xmlio import load_dialect
 
 UPSTREAM_TARBALL = "https://codeload.github.com/mavlink/mavlink/tar.gz/refs/heads/master"
@@ -79,6 +79,9 @@ class Registry:
         return sorted(p.name for p in self.directory.glob("*.xml"))
 
     def load(self, filename: str) -> Dialect:
+        # Only plain file names inside the definitions folder (no paths, no "..").
+        if not isinstance(filename, str) or not INCLUDE_RE.match(filename):
+            raise FileNotFoundError(f"{filename!r} is not a dialect file name")
         if filename not in self._cache:
             path = self.directory / filename
             if not path.exists():

@@ -72,7 +72,7 @@ def dissector(d: Dialect, registry: Registry | None, udp_ports=DEFAULT_UDP_PORTS
         try:
             with contextlib.redirect_stdout(log), contextlib.redirect_stderr(log):
                 ok = mavgen.mavgen(opts, [str(xml_path)])
-        except Exception as ex:
+        except (Exception, SystemExit) as ex:  # mavgen exits on schema errors
             raise CodegenError(f"mavgen failed for Wireshark: {ex}", log.getvalue()) from ex
         lua_path = out.with_suffix(".lua")
         if ok is False or not lua_path.exists():

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
@@ -10,6 +12,74 @@ from .types import FieldType, parse_type
 MAX_MESSAGE_ID = 2**24 - 1
 MAX_PAYLOAD = 255
 MAX_FIELDS = 64
+
+
+# Projects arrive as JSON from the studio (or anyone calling the API), so every
+# value is type-checked here: bad input becomes a ValueError, not a crash later.
+INCLUDE_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*\.xml$")
+
+
+def _str(v: Any, what: str, default: str = "") -> str:
+    if v is None:
+        return default
+    if isinstance(v, bool) or not isinstance(v, (str, int, float)):
+        raise ValueError(f"{what} must be text")
+    return str(v)
+
+
+def _opt_str(v: Any, what: str) -> str | None:
+    if v in (None, ""):
+        return None
+    if not isinstance(v, str):
+        raise ValueError(f"{what} must be text")
+    return v
+
+
+def _int(v: Any, what: str) -> int:
+    if isinstance(v, bool):
+        raise ValueError(f"{what} must be a whole number")
+    if isinstance(v, int):
+        return v
+    if isinstance(v, float) and v.is_integer():
+        return int(v)
+    if isinstance(v, str):
+        t = v.strip()
+        try:
+            if "**" in t:  # upstream XML writes some bitmask values as 2**N
+                a, b = t.split("**", 1)
+                return int(a.strip(), 0) ** int(b.strip(), 0)
+            return int(t, 0)
+        except ValueError:
+            pass
+    raise ValueError(f"{what} must be a whole number")
+
+
+def _opt_int(v: Any, what: str) -> int | None:
+    return None if v in (None, "") else _int(v, what)
+
+
+def _list(v: Any, what: str) -> list:
+    if v is None:
+        return []
+    if not isinstance(v, list):
+        raise ValueError(f"{what} must be a list")
+    return v
+
+
+def _dict(v: Any, what: str) -> dict:
+    if not isinstance(v, dict):
+        raise ValueError(f"{what} must be an object")
+    return v
+
+
+def _flag(v: Any, what: str) -> bool:
+    if v in (None, "", 0, 1) or isinstance(v, bool):
+        return bool(v)
+    raise ValueError(f"{what} must be true or false")
+
+
+def _str_map(v: Any, what: str) -> dict[str, str]:
+    return {str(k): _str(x, what) for k, x in _dict(v or {}, what).items()}
 
 
 @dataclass
@@ -33,15 +103,16 @@ class Field:
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "Field":
+        d = _dict(d, "field")
         return cls(
-            name=str(d.get("name", "")),
-            type=str(d.get("type", "")),
-            description=str(d.get("description") or ""),
-            units=d.get("units") or None,
-            enum=d.get("enum") or None,
-            display=d.get("display") or None,
-            extension=bool(d.get("extension", False)),
-            extra=dict(d.get("extra") or {}),
+            name=_str(d.get("name"), "field name"),
+            type=_str(d.get("type"), "field type"),
+            description=_str(d.get("description"), "field description"),
+            units=_opt_str(d.get("units"), "units"),
+            enum=_opt_str(d.get("enum"), "enum"),
+            display=_opt_str(d.get("display"), "display"),
+            extension=_flag(d.get("extension"), "extension"),
+            extra=_str_map(d.get("extra"), "field attribute"),
         )
 
 
@@ -80,19 +151,21 @@ class Message:
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "Message":
-        fields = [Field.from_dict(f) for f in d.get("fields") or []]
+        d = _dict(d, "message")
+        fields = [Field.from_dict(f) for f in _list(d.get("fields"), "fields")]
         # Normalise: once a field is an extension, all following ones are too.
         seen_ext = False
         for f in fields:
             seen_ext = seen_ext or f.extension
             f.extension = seen_ext
+        dep = d.get("deprecated")
         return cls(
-            id=int(d.get("id", 0)),
-            name=str(d.get("name", "")),
-            description=str(d.get("description") or ""),
+            id=_int(d.get("id", 0), "message id"),
+            name=_str(d.get("name"), "message name"),
+            description=_str(d.get("description"), "message description"),
             fields=fields,
-            deprecated=d.get("deprecated") or None,
-            wip=bool(d.get("wip", False)),
+            deprecated=_str_map(dep, "deprecated") if dep else None,
+            wip=_flag(d.get("wip"), "wip"),
         )
 
 
@@ -134,17 +207,18 @@ class Enum:
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "Enum":
+        d = _dict(d, "enum")
         entries = []
-        for e in d.get("entries") or []:
-            v = e.get("value")
+        for e in _list(d.get("entries"), "enum entries"):
+            e = _dict(e, "enum entry")
             entries.append(EnumEntry(
-                str(e.get("name", "")),
-                None if v in (None, "") else int(v),
-                str(e.get("description") or ""),
-                [dict(p) for p in e.get("params") or []],
+                _str(e.get("name"), "entry name"),
+                _opt_int(e.get("value"), "entry value"),
+                _str(e.get("description"), "entry description"),
+                [_str_map(p, "param") for p in _list(e.get("params"), "params")],
             ))
-        return cls(str(d.get("name", "")), str(d.get("description") or ""),
-                   bool(d.get("bitmask", False)), entries)
+        return cls(_str(d.get("name"), "enum name"), _str(d.get("description"), "enum description"),
+                   _flag(d.get("bitmask"), "bitmask"), entries)
 
 
 @dataclass
@@ -175,11 +249,17 @@ class Dialect:
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "Dialect":
+        d = _dict(d, "project")
+        includes = []
+        for i in _list(d.get("includes"), "includes"):
+            if not isinstance(i, str) or not INCLUDE_RE.match(i):
+                raise ValueError(f"include {i!r} must be a file name like common.xml")
+            includes.append(i)
         return cls(
-            name=str(d.get("name") or "custom"),
-            includes=[str(i) for i in d.get("includes") or []],
-            version=d.get("version"),
-            dialect=d.get("dialect"),
-            enums=[Enum.from_dict(e) for e in d.get("enums") or []],
-            messages=[Message.from_dict(m) for m in d.get("messages") or []],
+            name=_str(d.get("name"), "dialect name") or "custom",
+            includes=includes,
+            version=_opt_int(d.get("version"), "version"),
+            dialect=_opt_int(d.get("dialect"), "dialect number"),
+            enums=[Enum.from_dict(e) for e in _list(d.get("enums"), "enums")],
+            messages=[Message.from_dict(m) for m in _list(d.get("messages"), "messages")],
         )
