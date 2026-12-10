@@ -109,3 +109,16 @@ ul.plain li{display:flex;justify-content:space-between;padding:.2rem 0;border-bo
 .empty{color:var(--muted);text-align:center;padding:3rem 1rem}
 @media (max-width:1100px){.layout{grid-template-columns:200px 1fr}.panel{grid-column:1/-1;border-left:none;border-top:1px solid var(--line);min-height:480px}}
 .count:empty{display:none}
+/* phones: one scrolling column instead of a fixed-height app layout */
+@media (max-width:760px){
+  html,body{height:auto}
+  body{display:block}
+  .layout{display:block}
+  .sidebar{border-right:none;border-bottom:1px solid var(--line);overflow:visible}
+  .editor{overflow:visible;padding:.8rem}
+  .editor table{display:block;overflow-x:auto;max-width:100%}
+  .editor table input,.editor table select{min-width:5.5rem}
+  .panel{border-left:none;border-top:1px solid var(--line);min-height:70vh}
+  .grid2{grid-template-columns:1fr}
+  .checks.cols{grid-template-columns:1fr}
+}
