@@ -4,7 +4,10 @@ In this tutorial you define a new MAVLink message, build it into ArduPilot,
 send it from a Lua script on the vehicle, and see it live in Mission Planner.
 You will use the ArduPilot simulator (SITL), so no hardware is needed.
 
-It takes about 15 minutes of work plus one firmware build.
+It takes about 15 minutes of work plus one firmware build. Prefer to watch first?
+Here is the ArduPilot part as a 77-second video: <https://youtu.be/Tqf616xQYy0>
+
+<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/Tqf616xQYy0" title="MAVForge ArduPilot demo" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>
 
 **You need:**
 

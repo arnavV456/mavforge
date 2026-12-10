@@ -4,6 +4,10 @@
 
 ![MAVForge studio](https://raw.githubusercontent.com/arnavV456/mavforge/main/docs/studio.png)
 
+| [![Studio demo](https://raw.githubusercontent.com/arnavV456/mavforge/main/docs/video-studio.png)](https://youtu.be/cAoSy_HqQNY) | [![ArduPilot demo](https://raw.githubusercontent.com/arnavV456/mavforge/main/docs/video-ardupilot.png)](https://youtu.be/Tqf616xQYy0) |
+|---|---|
+| [Browser studio, 64 s](https://youtu.be/cAoSy_HqQNY) | [ArduPilot end to end, 77 s](https://youtu.be/Tqf616xQYy0) |
+
 Adding a custom MAVLink message usually means editing XML by hand, checking
 IDs against every dialect you might meet, running `mavgen`, and then wiring the
 result into PX4, MAVSDK and your ground station. MAVForge does all of that
