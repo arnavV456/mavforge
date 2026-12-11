@@ -351,6 +351,13 @@ python -m http.server -d _site 8080
 - MAV_CMD designer
 - Self-hosted dialect registry and ID ledger
 
+## Support
+
+MAVForge is free and open source, and it will stay that way. If it saves you
+time, you can support its development on [Buy Me a Coffee](https://buymeacoffee.com/arnavv456).
+For paid help with custom messages or integration work, see
+[services](https://arnavv456.github.io/mavforge/services.html).
+
 ## License
 
 MAVForge is licensed under the [Apache License 2.0](https://github.com/arnavV456/mavforge/blob/main/LICENSE).

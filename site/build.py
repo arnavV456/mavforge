@@ -87,7 +87,8 @@ ARTICLE = """<!doctype html>
 <footer>
   <p>MAVForge is open source under the Apache-2.0 license.
     <a href="https://github.com/arnavV456/mavforge">Source</a> &middot;
-    <a href="https://github.com/arnavV456/mavforge/edit/main/{source}">Edit this page</a></p>
+    <a href="https://github.com/arnavV456/mavforge/edit/main/{source}">Edit this page</a> &middot;
+    <a href="https://buymeacoffee.com/arnavv456">Support the project</a></p>
 </footer>
 </body>
 </html>
