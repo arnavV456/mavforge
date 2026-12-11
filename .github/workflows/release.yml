@@ -1,5 +1,5 @@
 name: release
-# Push a tag like v0.2.0 (or create a release with a new tag in GitHub's UI) to release:
+# Push a tag like v0.2.1 (or create a release with a new tag in GitHub's UI) to release:
 #   1. builds the sdist and wheel and checks the tag matches the package version;
 #   2. creates the GitHub Release with the notes from CHANGELOG.md;
 #   3. publishes to PyPI with trusted publishing (no token) once the repository

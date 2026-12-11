@@ -92,7 +92,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0}
-      - uses: arnavV456/mavforge@v0.2.0
+      - uses: arnavV456/mavforge@v0.2.1
         with:
           paths: message_definitions
           # allow-breaking: true     # report breaking changes as warnings
@@ -108,7 +108,7 @@ pre-commit:
 ```yaml
 repos:
   - repo: https://github.com/arnavV456/mavforge
-    rev: v0.2.0
+    rev: v0.2.1
     hooks:
       - id: mavforge-check      # validate
       - id: mavforge-compat     # validate + compare with HEAD

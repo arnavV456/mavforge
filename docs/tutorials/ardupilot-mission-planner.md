@@ -20,7 +20,7 @@ Here is the ArduPilot part as a 77-second video: <https://youtu.be/Tqf616xQYy0>
 ## 1. Install MAVForge
 
 ```bash
-pip install mavforge            # or: pip install "git+https://github.com/arnavV456/mavforge@v0.2.0"
+pip install mavforge            # or: pip install "git+https://github.com/arnavV456/mavforge@v0.2.1"
 mavforge fetch-definitions      # downloads the upstream MAVLink XML (common.xml, ...)
 ```
 
@@ -181,7 +181,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0}
-      - uses: arnavV456/mavforge@v0.2.0
+      - uses: arnavV456/mavforge@v0.2.1
         with:
           paths: drone_health.xml
 ```
