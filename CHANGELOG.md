@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.2.1 (2026-12-11)
+
+Hardening release, from a round of property-based, fuzz and hostile-input testing.
+Upgrading is recommended for everyone, especially if you run `mavforge serve`.
+
+**Fixes**
+- The studio API no longer crashes on malformed projects (for example a list where
+  text is expected); every value is type-checked and a clear error is returned.
+- Include names must be plain file names such as `common.xml`. Before, a crafted
+  include could point the local server at files outside the definitions folder.
+- An empty project no longer makes mavgen exit the server process; it is now a
+  validation error (`DIALECT_EMPTY`).
+- MAVSDK kit: the embedded dialect XML can no longer be cut short by text in a
+  description.
+- Newlines in descriptions (possible through the studio or API) can no longer escape
+  generated comments in the MAVSDK, ArduPilot, PX4, QGroundControl and Mission
+  Planner kits.
+- Command parameter labels that are language keywords (such as `float`) no longer
+  break the generated C++ and C#.
+- The studio is usable on phones: one scrolling column instead of a squeezed
+  three-pane layout.
+
+**New checks**
+- The validator reports text that breaks mavgen's generated code: `${`, `*/`,
+  backslashes, double quotes in labels and units, and enum descriptions ending in
+  a double quote (`TEXT_*` codes). No upstream dialect uses any of these.
+- `mavforge generate`, `docs`, `bundle` and the kit commands refuse dialects with
+  validation errors, as the studio already did, and report code-generation errors
+  without a Python traceback.
+
+**Testing**
+- Property-based tests check random messages against pymavlink (checksums, layout,
+  byte-identical frames, round trips); MAVLink 1 framing with extension fields is
+  checked against the C library.
+- Fuzz tests for the decoder, the XML reader (including XXE and entity bombs) and
+  every studio API endpoint; hostile-text tests compile every generated output.
+- CI runs on Ubuntu 24.04 and now compiles the MAVSDK client too.
+
 ## 0.2.0 (2026-12-09)
 
 First public release.
