@@ -12,6 +12,13 @@
   CI; `--record` saves a live capture as a `.tlog`.
 - README badges, issue forms for bugs and feature requests, and a contributing guide.
 
+**Fixes**
+- Validating an upstream dialect no longer reports false problems. A bitmask enum
+  with flags wider than a field (upstream's `GIMBAL_DEVICE_INFORMATION.cap_flags`, whose
+  high flags live in `cap_flags2`) is now a warning, not an error. Commands that upstream
+  already defines are no longer reported as sitting in another dialect's ID block. Every
+  upstream dialect now validates without errors.
+
 ## 0.2.1 (2026-12-11)
 
 Hardening release, from a round of property-based, fuzz and hostile-input testing.

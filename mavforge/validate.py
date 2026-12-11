@@ -176,11 +176,19 @@ def _check_message(ctx: _Ctx, m: Message, mi: int, enums: dict[str, Enum]) -> No
                     ctx.add("error", "ENUM_FIELD_TYPE", f"{m.name}.{f.name}: enum fields must be an integer type, not {ft.base}", fp)
                 else:
                     hi = PRIMITIVES[ft.base][3]
-                    vals = [e.value for e in enums[f.enum].resolved_entries() if e.value is not None]
-                    big = [v for v in vals if v > hi]
-                    if big:
+                    entries = [e for e in enums[f.enum].resolved_entries() if e.value is not None]
+                    big = [e for e in entries if e.value > hi]
+                    if big and enums[f.enum].bitmask and any(e.value <= hi for e in entries):
+                        # Bitmasks may grow past a field's width on purpose: upstream keeps the low bits
+                        # in a narrow field and adds a wider one (GIMBAL_DEVICE_INFORMATION.cap_flags2).
+                        ctx.add("warning", "ENUM_OVERFLOW",
+                                f"{m.name}.{f.name}: flags of {f.enum} above {ft.base} cannot be set in this field: "
+                                + ", ".join(e.name for e in big[:4]) + ("..." if len(big) > 4 else ""), fp,
+                                "Fine if a wider field carries them; otherwise widen the field.")
+                    elif big:
                         ctx.add("error", "ENUM_OVERFLOW",
-                                f"{m.name}.{f.name}: {f.enum} has values up to {max(big)}, which do not fit in {ft.base}", fp)
+                                f"{m.name}.{f.name}: {f.enum} has values up to {max(e.value for e in big)}, "
+                                f"which do not fit in {ft.base}", fp)
                 if f.display == "bitmask" and not enums[f.enum].bitmask:
                     ctx.add("warning", "DISPLAY_BITMASK", f"{m.name}.{f.name}: display=bitmask but {f.enum} is not a bitmask enum", fp)
     if version_fields > 1:
@@ -367,10 +375,17 @@ def validate(d: Dialect, registry: Registry | None = None) -> list[Diagnostic]:
                     + ", ".join(f"{dn}.xml" for dn, _ in inc_by_name[m.name]), p)
         _check_message(ctx, m, mi, enums)
 
+    upstream_cmds: set[tuple[str, int]] = set()
+    if registry is not None and registry.available:
+        for ud in registry.all_dialects:
+            for ue in ud.enums:
+                if ue.name == "MAV_CMD":
+                    upstream_cmds.update((x.name, x.value) for x in ue.entries if x.value is not None)
     for ei, e in enumerate(d.enums):
         if e.name == "MAV_CMD":
             for j, ent in enumerate(e.resolved_entries()):
-                if ent.value is not None:
+                # A command upstream already defines (same name and number) is not a new allocation.
+                if ent.value is not None and (ent.name, ent.value) not in upstream_cmds:
                     _check_allocation(ctx, d, "commands", ent.value, ent.name,
                                       f"enums[{ei}].entries[{j}]", registry)
 

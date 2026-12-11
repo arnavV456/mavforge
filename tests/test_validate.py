@@ -161,3 +161,28 @@ def test_text_rules():
     got = {x.code for x in validate(bad)}
     assert {"TEXT_COMMENT_END", "TEXT_BACKSLASH", "TEXT_QUOTE", "TEXT_TEMPLATE_SYNTAX"} <= got
     assert "DIALECT_EMPTY" in codes(Dialect("empty"))
+
+
+def test_upstream_dialects_validate_without_errors_or_allocation_warnings(registry):
+    """Upstream's own files are the reference: validating one must not fail or claim its
+    commands sit in someone else's block (development.xml stages common.xml's commands,
+    and ArduPilot's legacy commands predate the block allocations)."""
+    for name in registry.names():
+        if name in ("all.xml", "test.xml", "python_array_test.xml"):
+            continue
+        ds = validate(registry.load(name), registry)
+        assert not [x for x in ds if x.severity == "error"], (name, [x.message for x in ds if x.severity == "error"])
+        assert not [x for x in ds if x.code.startswith("ID_")], name
+
+
+def test_bitmask_wider_than_field_is_a_warning(registry):
+    from mavforge.model import Dialect, Enum, EnumEntry, Field, Message
+    flags = Enum("MY_FLAGS", bitmask=True, entries=[EnumEntry("MY_FLAGS_A", 1), EnumEntry("MY_FLAGS_HIGH", 65536)])
+    plain = Enum("MY_MODE", entries=[EnumEntry("MY_MODE_A", 1), EnumEntry("MY_MODE_HIGH", 65536)])
+    d = Dialect(name="t", includes=["common.xml"], enums=[flags, plain], messages=[Message(
+        id=43500, name="MY_MSG", fields=[Field("flags", "uint16_t", enum="MY_FLAGS"),
+                                         Field("mode", "uint16_t", enum="MY_MODE")])])
+    ds = [x for x in validate(d, registry) if x.code == "ENUM_OVERFLOW"]
+    by_field = {x.message.split(":")[0]: x for x in ds}
+    assert by_field["MY_MSG.flags"].severity == "warning" and "MY_FLAGS_HIGH" in by_field["MY_MSG.flags"].message
+    assert by_field["MY_MSG.mode"].severity == "error"
