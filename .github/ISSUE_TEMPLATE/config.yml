@@ -1,1 +1,8 @@
 blank_issues_enabled: true
+contact_links:
+  - name: Try the studio in your browser
+    url: https://arnavv456.github.io/mavforge/studio/
+    about: Design and check a dialect without installing anything.
+  - name: "Tutorial: custom message in ArduPilot and Mission Planner"
+    url: https://arnavv456.github.io/mavforge/tutorials/ardupilot-mission-planner.html
+    about: Step-by-step walkthrough, verified in SITL.

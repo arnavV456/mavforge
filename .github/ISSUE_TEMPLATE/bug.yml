@@ -1,0 +1,56 @@
+name: Bug report
+description: Something MAVForge does wrong (wrong bytes, a crash, generated code that does not build).
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. The fastest bugs to fix come with a dialect file that reproduces them.
+        This issue is public: strip anything confidential from your dialect first.
+  - type: input
+    id: version
+    attributes:
+      label: MAVForge version
+      description: Output of `mavforge --version`, or "studio (browser)".
+      placeholder: "0.2.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where does it go wrong?
+      options:
+        - Validation / mavforge check
+        - Code generation (C, C++, Python, ...)
+        - QGroundControl kit
+        - MAVSDK kit
+        - PX4 kit
+        - ArduPilot kit
+        - Mission Planner plugin
+        - Wireshark dissector
+        - Studio (web UI)
+        - Simulator / frame encoding
+        - Packet inspector (mavforge inspect)
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: Paste the exact error or output. For wire-format bugs, include the bytes you saw and the bytes you expected.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: How to reproduce
+      description: The commands you ran. Attach or paste the dialect (JSON or XML), trimmed to the smallest file that still shows the bug.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: env
+    attributes:
+      label: Environment
+      description: OS, Python version, and the autopilot / ground station / SDK versions involved.

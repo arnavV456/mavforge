@@ -1,5 +1,11 @@
 # MAVForge
 
+[![PyPI](https://img.shields.io/pypi/v/mavforge)](https://pypi.org/project/mavforge/)
+[![Python](https://img.shields.io/pypi/pyversions/mavforge)](https://pypi.org/project/mavforge/)
+[![CI](https://github.com/arnavV456/mavforge/actions/workflows/ci.yml/badge.svg)](https://github.com/arnavV456/mavforge/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+[![Try it in your browser](https://img.shields.io/badge/try%20it-in%20your%20browser-2ea44f)](https://arnavv456.github.io/mavforge/studio/)
+
 **Design, validate, simulate and generate custom MAVLink messages: no hand-written XML.**
 
 ![MAVForge studio](https://raw.githubusercontent.com/arnavV456/mavforge/main/docs/studio.png)

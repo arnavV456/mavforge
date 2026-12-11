@@ -1,0 +1,28 @@
+name: Feature request
+description: Something MAVForge should do but does not.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the job, not the solution. Which vehicle, ground station or SDK, and where it hurts today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+      description: The feature you have in mind, if any.
+  - type: textarea
+    id: workaround
+    attributes:
+      label: What do you do today?
+      description: Hand-edited XML, a fork, a script... This tells us how much the feature is worth.
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Can you help?
+      options:
+        - label: I can test a pre-release against my setup.
+        - label: I would like to contribute a pull request.
