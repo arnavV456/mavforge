@@ -273,6 +273,10 @@ against itself:
 - The Wireshark dissector is loaded into real `tshark`, which must decode
   MAVForge-encoded frames field by field (units, enum names, text) on the
   configured port only.
+- Every integration is built for every dialect published upstream (ASLUAV, cubepilot,
+  storm32, uAvionix, ardupilotmega, ... 13 in all): the QGC and MAVSDK C++ compile with
+  `-Werror`, the ArduPilot and Wireshark Lua parse, and the Mission Planner plugin compiles.
+  Real dialects have shapes hand-written tests miss; this sweep found and fixed four bugs.
 - `mavforge inspect` is run against ArduPilot SITL (with `ARDUPILOT_DIR`): it captures
   the live TCP link, decodes the Lua script's message, names `ardupilotmega.xml` for
   ArduPilot's own messages, and, given a stale definition, recovers the CRC_EXTRA the
