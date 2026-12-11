@@ -41,12 +41,13 @@ def parse_dialect_string(xml_text: str, name: str = "custom", source: str | None
     for inc in root.findall("include"):
         if inc.text and inc.text.strip():
             d.includes.append(inc.text.strip())
-    v = root.find("version")
-    if v is not None and v.text and v.text.strip():
-        d.version = parse_int(v.text)
-    dn = root.find("dialect")
-    if dn is not None and dn.text and dn.text.strip():
-        d.dialect = parse_int(dn.text)
+    for tag in ("version", "dialect"):
+        el = root.find(tag)
+        if el is not None and el.text and el.text.strip():
+            try:
+                setattr(d, tag, parse_int(el.text))
+            except ValueError as ex:
+                raise DialectParseError(f"<{tag}> must be a number, not '{el.text.strip()}'") from ex
 
     for enum_el in root.iterfind("enums/enum"):
         e = Enum(

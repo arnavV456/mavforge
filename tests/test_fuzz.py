@@ -174,3 +174,10 @@ def test_check_locator_ignores_external_entities(tmp_path):
 <field type="uint8_t" name="a">a</field></message></messages></mavlink>''')
     text, code, results = check.run([str(f)], None, fmt="json")
     assert "TOP-SECRET" not in text
+
+
+@pytest.mark.parametrize("tag", ["version", "dialect"])
+def test_non_numeric_version_or_dialect_is_a_parse_error(tag):
+    from mavforge.xmlio import DialectParseError, parse_dialect_string
+    with pytest.raises(DialectParseError, match=tag):
+        parse_dialect_string(f"<mavlink><{tag}>;0</{tag}></mavlink>")

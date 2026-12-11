@@ -105,8 +105,8 @@ def plugin_source(d: Dialect) -> str:
         f"            new MAVLink.message_info({m.id}, {_str(m.name)}, {crc_extra(m)}, "
         f"{payload_length(m, include_extensions=False)}, {payload_length(m)}, typeof({struct_name(m)}))"
         for m in msgs)
-    meta = ",\n".join(f"            {{ {m.id}, new[] {{ {_field_meta(m)} }} }}" for m in msgs)
-    quick = ",\n".join(f"            {{ {m.id}, new[] {{ {', '.join(_str(f.name) for f in _custom_fields(m))} }} }}"
+    meta = ",\n".join(f"            {{ {m.id}, new FieldInfoRow[] {{ {_field_meta(m)} }} }}" for m in msgs)
+    quick = ",\n".join(f"            {{ {m.id}, new string[] {{ {', '.join(_str(f.name) for f in _custom_fields(m))} }} }}"
                        for m in msgs)
     ids = "\n".join(f"        public const uint {m.name} = {m.id};" for m in msgs)
     structs = "\n\n".join(_struct(m) for m in msgs)

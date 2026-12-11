@@ -18,6 +18,13 @@
   high flags live in `cap_flags2`) is now a warning, not an error. Commands that upstream
   already defines are no longer reported as sitting in another dialect's ID block. Every
   upstream dialect now validates without errors.
+- Generated code now builds for every dialect published upstream (a new test builds
+  each integration for each one). Fixed: the Mission Planner plugin did not compile when
+  a message had no numeric fields; the ArduPilot example script was invalid Lua for a
+  message with only target fields; the MAVSDK client did not compile when an enum entry
+  name started with a digit after its prefix, when two entries mapped to the same name,
+  or when a bitmask had flags above 32 bits.
+- A non-numeric `<version>` or `<dialect>` is reported as a parse error instead of a crash.
 
 ## 0.2.1 (2026-12-11)
 

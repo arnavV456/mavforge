@@ -142,6 +142,8 @@ end
     for m in d.messages:
         # STATUSTEXT holds 50 characters: lead with the fields that carry data.
         shown = [f.name for f in m.fields if f.name not in ("target_system", "target_component")][:3]
+        if not shown:  # a request with only target fields: show those
+            shown = [f.name for f in m.fields][:3]
         parts = " .. \" \" .. ".join(f'"{n}=" .. fmt(m.{n})' for n in shown)
         L.append(f"""-- {m.name} ({m.id}) received. Replace with your own handling.
 local function on_{m.name.lower()}(m, chan)

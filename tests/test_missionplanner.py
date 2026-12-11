@@ -100,3 +100,17 @@ def test_full_plugin_compiles_for_net472(tmp_path, which, example):
     out = _run(["dotnet", "build", "-nologo", "-p:MissionPlannerDir=" + MP_DIR, "-p:PluginFile=" + str(plugin)], work)
     plugin_warnings = [l for l in out.splitlines() if "warning" in l and mp.file_name(d) in l]
     assert not plugin_warnings, plugin_warnings
+
+
+@needs_dotnet
+@pytest.mark.parametrize("name", ["csAirLink", "uAvionix", "storm32"])
+def test_plugin_compiles_for_vendor_dialects(tmp_path, name, registry):
+    """Upstream vendor dialects: messages with only text or array fields (no quick-tab
+    values) must still compile."""
+    from mavforge.integrations.common import code_safe
+    d = code_safe(registry.load(name + ".xml"))
+    plugin = tmp_path / mp.file_name(d)
+    plugin.write_text(mp.plugin_source(d))
+    work = tmp_path / "plugin"
+    shutil.copytree(HERE / "plugin", work)
+    _run(["dotnet", "build", "-nologo", "-p:MissionPlannerDir=" + MP_DIR, "-p:PluginFile=" + str(plugin)], work)

@@ -54,6 +54,29 @@ def _ident(text: str, fallback: str) -> str:
     return safe_ident(t, fallback)
 
 
+def _enum_members(e) -> list[tuple[str, int]]:
+    """(C++ name, value) for each entry: valid identifiers, unique within the enum."""
+    out, used = [], set()
+    for x in e.resolved_entries():
+        if x.value is None:
+            continue
+        short = x.name[len(e.name) + 1:] if x.name.startswith(e.name + "_") else x.name
+        words = [w for w in re.split(r"[^0-9A-Za-z]+", short) if w]
+        name = ""
+        for w in words:
+            if name and name[-1].isdigit() and w[0].isdigit():
+                name += "_"  # keep 7_5 from reading as 75
+            name += w.capitalize()
+        if not name or not name[0].isalpha():
+            name = "V" + name  # identifiers cannot start with a digit
+        unique, k = name, 2
+        while unique in used:
+            unique, k = f"{name}{k}", k + 1
+        used.add(unique)
+        out.append((unique, x.value))
+    return out
+
+
 def _command_params(c: EnumEntry) -> list[tuple[int, str, str, str]]:
     """(index, argument name or "", default expression, doc) for params 1..7."""
     by_index = {}
@@ -183,10 +206,13 @@ inline const char* dialect_xml()
 }}
 """]
     for e in d.enums:
-        parts.append(f"enum class {pascal(e.name)} : uint32_t {{")
-        for x in e.resolved_entries():
-            short = x.name[len(e.name) + 1:] if x.name.startswith(e.name + "_") else x.name
-            parts.append(f"    {pascal(short)} = {x.value},")
+        members = _enum_members(e)
+        vals = [v for _, v in members]
+        base = ("int64_t" if min(vals) < -2**31 or max(vals) > 2**31 - 1 else "int32_t") if vals and min(vals) < 0 \
+            else ("uint64_t" if vals and max(vals) > 0xFFFFFFFF else "uint32_t")
+        parts.append(f"enum class {pascal(e.name)} : {base} {{")
+        for name, v in members:
+            parts.append(f"    {name} = {v}{'ULL' if base == 'uint64_t' else ''},")
         parts.append("};\n")
     for m in d.messages:
         parts.append(_struct(m) + "\n")
