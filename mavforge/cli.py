@@ -166,6 +166,74 @@ def cmd_decode(a):
     print(json.dumps(res, indent=2))
 
 
+def cmd_inspect(a):
+    from .inspector import (InspectError, Inspector, Link, format_decoded, format_report,
+                            inspect_file, run_live)
+    d = _load(a.file)
+    registry = Registry(a.definitions) if a.definitions else Registry()
+    if not registry.available:
+        print(_c("warning", "note: upstream definitions not found (run `mavforge fetch-definitions`); "
+                 "includes and unknown IDs cannot be named"), file=sys.stderr)
+    ins = Inspector(d, registry, dialect_path=a.file)
+    show = None
+    if a.show is not None:
+        want = {x.upper() for x in a.show}
+        own = {m.name for m in d.messages}
+        show = lambda dec: (dec["name"] in want) if want else (dec["name"] in own)  # noqa: E731
+
+    def printer(dec):
+        if show and show(dec):
+            print(format_decoded(dec), flush=True)
+
+    is_file = Path(a.source).is_file()
+    try:
+        if is_file:
+            kind = inspect_file(ins, a.source, printer)
+            source = f"{a.source} ({kind})"
+        else:
+            link = Link(a.source)
+            print(_c("dim", f"listening on {a.source}" + (f" for {a.duration:g} s" if a.duration else "")
+                     + " (Ctrl-C to stop)"), file=sys.stderr, flush=True)
+            rec = open(a.record, "wb") if a.record else None
+
+            def first(fr):
+                st = ins.stats[fr.msgid]
+                name = st.name or f"ID {fr.msgid}"
+                print(_c("dim", f"  first {name} from {fr.sysid}/{fr.compid}"), file=sys.stderr, flush=True)
+
+            try:
+                run_live(link, ins, duration=a.duration, heartbeat=a.heartbeat, on_decoded=printer,
+                         on_first=first if a.verbose else None, record=rec)
+            except KeyboardInterrupt:
+                pass
+            finally:
+                link.close()
+                if rec:
+                    rec.close()
+            source = a.source
+            if ins.closed:
+                print(_c("dim", "the other end closed the connection"), file=sys.stderr)
+    except (InspectError, OSError) as e:
+        sys.exit(f"error: {e}")
+    rep = ins.summary()
+    if a.json:
+        print(json.dumps(rep, indent=2, default=str))
+    else:
+        if show:
+            print()
+        print(format_report(rep, source, _c))
+    missing = []
+    for name in a.expect or []:
+        row = next((r for r in rep["messages"] if r["name"] == name.upper()), None)
+        if row is None or row["crc_ok"] == 0 or row["status"] != "ok":
+            missing.append(name.upper())
+    if missing:
+        print(_c("error", f"expected messages not received intact: {', '.join(missing)}"), file=sys.stderr)
+        sys.exit(1)
+    if a.strict and any(f["severity"] == "drop" for f in rep["findings"]):
+        sys.exit(1)
+
+
 def cmd_generate(a):
     from .codegen import CodegenError, generate
     d = _load_valid(a.file)
@@ -345,6 +413,28 @@ def main(argv: list[str] | None = None) -> None:
 
     s = sub.add_parser("decode", help="decode a hex frame using a dialect")
     s.add_argument("file"); s.add_argument("hex"); s.set_defaults(fn=cmd_decode)
+
+    s = sub.add_parser("inspect", help="decode a live link or a .tlog with a dialect and explain dropped messages",
+                       description="Read MAVLink from a telemetry log (.tlog), a raw capture, or a live link, decode it "
+                       "with your dialect, and explain every message a receiver using your dialect would drop: "
+                       "checksum mismatches (with the sender's CRC_EXTRA and the git commit it matches), IDs that "
+                       "are missing from your includes, unknown IDs, signing, damaged frames and lost frames.")
+    s.add_argument("file", help="dialect XML")
+    s.add_argument("source", help="a .tlog or raw capture file, or a link: udpin:0.0.0.0:14550, udpout:HOST:PORT, "
+                   "tcp:HOST:PORT, tcpin:HOST:PORT, serial:/dev/ttyUSB0:57600")
+    s.add_argument("--duration", type=float, help="stop a live capture after this many seconds")
+    s.add_argument("--show", nargs="*", metavar="MESSAGE",
+                   help="print decoded messages as they arrive (default: your dialect's own messages)")
+    s.add_argument("--heartbeat", action="store_true",
+                   help="send a GCS HEARTBEAT once a second (some vehicles only stream to a ground station)")
+    s.add_argument("--record", metavar="FILE.tlog", help="save the live capture as a .tlog")
+    s.add_argument("--expect", action="append", metavar="MESSAGE",
+                   help="exit 1 unless this message arrives and decodes (repeatable; for hardware-in-the-loop CI)")
+    s.add_argument("--strict", action="store_true", help="exit 1 if any message would be dropped")
+    s.add_argument("--json", action="store_true", help="print the report as JSON")
+    s.add_argument("--definitions", help="upstream message_definitions/v1.0 directory")
+    s.add_argument("-v", "--verbose", action="store_true", help="print each message ID when first seen")
+    s.set_defaults(fn=cmd_inspect)
 
     s = sub.add_parser("generate", help="generate code with mavgen")
     s.add_argument("file"); s.add_argument("--lang", action="append", help="C, C++11, Python, Java, C#, TypeScript, JavaScript, Lua, Swift")

@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+**New**
+- `mavforge inspect`: decode a live link (UDP, TCP, serial) or a telemetry log
+  (`.tlog`) with your dialect, and explain every message a receiver using it would
+  drop. For a checksum mismatch it recovers the sender's CRC_EXTRA and names the
+  upstream definition or the git commit of your dialect it matches. It also names
+  missing includes, unknown IDs, damaged and lost frames, signing, and non-MAVLink
+  data on the port. `--expect` and `--strict` make it usable in hardware-in-the-loop
+  CI; `--record` saves a live capture as a `.tlog`.
+- README badges, issue forms for bugs and feature requests, and a contributing guide.
+
 ## 0.2.1 (2026-12-11)
 
 Hardening release, from a round of property-based, fuzz and hostile-input testing.

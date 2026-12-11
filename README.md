@@ -39,6 +39,7 @@ from one project file, with a web studio and a CLI.
 | MAVSDK kit: typed C++ client over `MavlinkDirect` (runtime XML, so no MAVSDK rebuild), with typed helpers for custom `MAV_CMD`s | ✓ | `mavsdk` |
 | QGroundControl kit: Fly View panel with live values and sparklines, per-message fact groups, `setup_qgc.sh` to build QGC with the dialect | ✓ | `qgc` |
 | Wireshark dissector: Lua plugin for the dialect, bound to your UDP/TCP ports | ✓ | `wireshark` |
+| Packet inspector: decode a live link (UDP, TCP, serial) or a `.tlog` with your dialect and explain every dropped message: the sender's CRC_EXTRA and the git commit it matches, missing includes, unknown IDs, signing, damage, loss | | `inspect` |
 | Project bundle: everything above plus README, pymavlink example and a GitHub Actions check | ✓ | `bundle` |
 
 **Try it in your browser: https://arnavv456.github.io/mavforge/studio/** (nothing to install;
@@ -175,6 +176,67 @@ includes) and rebinds the dissector to your ports (`--udp-port`, `--tcp-port`,
 repeatable). Load it with `wireshark -X lua_script:my_dialect.lua` or copy it
 into Wireshark's plugins folder; the generated README has the paths.
 
+## Inspect a link or a log: why is my message dropped?
+
+When a custom message does not arrive, the receiver usually says nothing: a frame
+whose checksum does not match, or whose ID it does not know, is dropped silently.
+`mavforge inspect` reads the raw bytes, decodes them with your dialect, and explains
+everything a receiver using that dialect would drop.
+
+```bash
+mavforge inspect my_dialect.xml flight.tlog                         # a log from Mission Planner, QGC or MAVProxy
+mavforge inspect my_dialect.xml udpin:0.0.0.0:14550 --show          # live; also tcp:, tcpin:, udpout:, serial:/dev/ttyUSB0:57600
+mavforge inspect my_dialect.xml tcp:127.0.0.1:5760 --heartbeat --duration 30 --record sitl.tlog
+```
+
+```
+flight.tlog (tlog): 442 frames, 14.9 s
+Dialect: mf_test (with common.xml, standard.xml, minimal.xml)
+
+       ID  Message                       Frames      Rate  Status
+        0  HEARTBEAT                         17    1.1 Hz  ok
+       30  ATTITUDE                          51    3.4 Hz  ok
+      163  AHRS                              26    1.7 Hz  DROPPED: not in your includes
+      ...
+    43100  MF_HEALTH                         13    0.9 Hz  DROPPED: checksum (definition differs)
+
+Findings
+  DROP MF_HEALTH (43100): 13 of 13 frames fail the checksum, so a receiver using your definition drops
+       them. The frames are intact: the sender's CRC_EXTRA is 159, yours is 52. The sender was built
+       from a different definition of MF_HEALTH (field types, names, order or array lengths differ). It
+       matches your dialect at commit 679dc09b5 ("Add MF_HEALTH"), 2 commits ago. Rebuild both sides
+       from the same dialect.
+  DROP 5 messages (AHRS, SIMSTATE, AHRS2, EKF_STATUS_REPORT, ESC_TELEMETRY_1_TO_4) are not in your
+       dialect or its includes, so a receiver using your dialect drops them (189 frames). Defined in
+       ardupilotmega.xml: add <include>ardupilotmega.xml</include> to decode them.
+```
+
+(ArduCopter SITL running the generated Lua script, recorded with `--record`; the
+dialect's vibration field was later changed from three axes to two, and the firmware
+was not rebuilt.)
+
+What it works out:
+
+- **Checksum mismatch.** For a message your dialect defines, a failing checksum
+  usually means the two sides were built from different definitions. The last step
+  of MAVLink's checksum can be inverted, so the inspector recovers the CRC_EXTRA the
+  sender used and compares it with yours. If it matches an upstream definition, or
+  an earlier version of your dialect file in git, it says which one.
+- **Missing includes and unknown IDs.** Messages your dialect does not define are
+  named from the upstream dialects, grouped by the include that would decode them.
+  An upstream ID the sender uses for a different message is reported as a clash.
+- **Link problems.** Damaged frames (no CRC_EXTRA fits), lost frames (gaps in each
+  sender's sequence numbers), signed frames, unknown incompatibility flags, MAVLink 1
+  frames with the wrong length, payloads longer than your definition (the sender has
+  extension fields you lack), and anything on the port that is not MAVLink. Text is
+  shown as text, which catches a boot console sharing the port.
+
+For hardware-in-the-loop CI, `--expect MESSAGE` exits 1 unless that message arrives
+and decodes, and `--strict` exits 1 if anything would be dropped. `--json` prints
+the full report. Rates use the log's timestamps, so a `.tlog` reports the rates the
+vehicle sent, not how fast the file was read. ArduPilot DataFlash logs (`.bin`) are
+not MAVLink, and the inspector says so.
+
 ## How it is checked
 
 The protocol code is tested against the reference implementations, not just
@@ -211,6 +273,12 @@ against itself:
 - The Wireshark dissector is loaded into real `tshark`, which must decode
   MAVForge-encoded frames field by field (units, enum names, text) on the
   configured port only.
+- `mavforge inspect` is run against ArduPilot SITL (with `ARDUPILOT_DIR`): it captures
+  the live TCP link, decodes the Lua script's message, names `ardupilotmega.xml` for
+  ArduPilot's own messages, and, given a stale definition, recovers the CRC_EXTRA the
+  firmware was built with. The recovery is checked against every upstream message, and
+  the frame reader is fuzzed: random bytes, noise and fake start bytes, split into
+  random chunks, must give the same frames as reading them whole.
 - `mavforge check` is run against real git repositories (renames, type changes,
   new files, version bumps, missing refs) and its GitHub annotation, SARIF and JSON
   output is checked.
@@ -275,7 +343,6 @@ python -m http.server -d _site 8080
 
 ## Roadmap
 
-- Live packet inspector (UDP/serial) that explains decode failures
 - MAVLink 2 signing assistant and link-budget planner
 - MAV_CMD designer
 - Self-hosted dialect registry and ID ledger
