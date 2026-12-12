@@ -10,6 +10,9 @@
   missing includes, unknown IDs, damaged and lost frames, signing, and non-MAVLink
   data on the port. `--expect` and `--strict` make it usable in hardware-in-the-loop
   CI; `--record` saves a live capture as a `.tlog`.
+- The PX4 kit is now tested inside PX4: an opt-in end-to-end test (`PX4_DIR`) applies
+  the kit to PX4 v1.17, builds SITL and checks both directions field by field (ground
+  station to uORB through the receiver handler, and uORB back out through the stream).
 - README badges, issue forms for bugs and feature requests, and a contributing guide.
 
 **Fixes**
@@ -25,6 +28,8 @@
   name started with a digit after its prefix, when two entries mapped to the same name,
   or when a bitmask had flags above 32 bits.
 - A non-numeric `<version>` or `<dialect>` is reported as a parse error instead of a crash.
+- PX4 kit guide: corrected the note on which dialect PX4 builds against. Most boards
+  use `common`, not `development`; only the `mavlink-dev` configurations use `development`.
 
 ## 0.2.1 (2026-12-11)
 

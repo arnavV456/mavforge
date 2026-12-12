@@ -264,6 +264,12 @@ against itself:
   reaches the ground station, a GCS message reaches the script, and a custom
   `MAV_CMD` is acknowledged by the script. The README's C++ snippets were compiled
   inside ArduPilot (with its `-Werror` flags).
+- PX4: with `PX4_DIR` pointing at a PX4 tree that has the kit for
+  `tests/fixtures/mf_test.xml` applied (`tests/px4_apply_kit.py` follows the kit's
+  guide step by step) and built, an end-to-end test boots PX4 SITL with its built-in
+  simulator. The ground station sends both custom messages, the kit's receiver
+  handlers publish them to uORB, `MAV_CMD_SET_MESSAGE_INTERVAL` turns on the kit's
+  streams, and every field comes back unchanged.
 - Mission Planner (in CI): Mission Planner's MAVLink library is built from its
   source. Without the plugin it drops the dialect's frames; after `Register()` it
   decodes every field, and its own encoder re-creates MAVForge's frames byte for
@@ -341,8 +347,9 @@ python -m http.server -d _site 8080
 - The PX4 and MAVSDK outputs are **starter code**. Read them before merging; the
   PX4 stream copies fields 1:1 from a uORB topic that something must publish.
 - The PX4 guide assumes a recent PX4 (board `CONFIG_MAVLINK_DIALECT`, PascalCase
-  `msg/` files). PX4 builds against `development.xml` by default; include that
-  instead of `common.xml` if your PX4 code uses development messages.
+  `msg/` files); it was checked against PX4 v1.17 (main). Your dialect replaces the
+  board's dialect, so it must include what the board used: `common.xml` for most
+  boards, `development.xml` for the `mavlink-dev` configurations.
 - Rust is not a `mavgen` target; rust-mavlink consumes the dialect XML directly.
 
 ## Roadmap
