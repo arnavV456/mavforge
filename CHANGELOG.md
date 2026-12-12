@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 (2026-12-14)
 
 **New**
 - `mavforge inspect`: decode a live link (UDP, TCP, serial) or a telemetry log
