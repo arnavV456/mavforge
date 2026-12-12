@@ -41,8 +41,9 @@ without it:
 | ArduPilot SITL end to end | `ARDUPILOT_DIR`, a SITL build that includes `tests/fixtures/mf_test.xml` |
 | PX4 SITL end to end | `PX4_DIR`, a PX4 tree with the `mf_test` kit applied (`tests/px4_apply_kit.py`) and `make px4_sitl_default` built |
 
-CI runs everything except the MAVSDK and SITL end-to-end tests, which take too long
-to build there.
+CI runs everything except the MAVSDK and ArduPilot SITL end-to-end tests, which take
+too long to build there. The PX4 SITL test has its own workflow (`px4-sitl.yml`): it
+runs when the PX4 kit changes, weekly against PX4 `main`, and by hand.
 
 The property-based and fuzz tests use Hypothesis. For a longer run before a release:
 

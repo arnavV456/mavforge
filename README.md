@@ -280,12 +280,13 @@ against itself:
   reaches the ground station, a GCS message reaches the script, and a custom
   `MAV_CMD` is acknowledged by the script. The README's C++ snippets were compiled
   inside ArduPilot (with its `-Werror` flags).
-- PX4: with `PX4_DIR` pointing at a PX4 tree that has the kit for
+- PX4 (in CI): with `PX4_DIR` pointing at a PX4 tree that has the kit for
   `tests/fixtures/mf_test.xml` applied (`tests/px4_apply_kit.py` follows the kit's
   guide step by step) and built, an end-to-end test boots PX4 SITL with its built-in
   simulator. The ground station sends both custom messages, the kit's receiver
   handlers publish them to uORB, `MAV_CMD_SET_MESSAGE_INTERVAL` turns on the kit's
-  streams, and every field comes back unchanged.
+  streams, and every field comes back unchanged. CI runs this whenever the PX4 kit
+  changes, against a pinned PX4 commit, and weekly against PX4 `main`.
 - Mission Planner (in CI): Mission Planner's MAVLink library is built from its
   source. Without the plugin it drops the dialect's frames; after `Register()` it
   decodes every field, and its own encoder re-creates MAVForge's frames byte for

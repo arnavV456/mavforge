@@ -18,6 +18,7 @@
 - The PX4 kit is now tested inside PX4: an end-to-end test (`PX4_DIR`) applies
   the kit to PX4 v1.17, builds SITL and checks both directions field by field (ground
   station to uORB through the receiver handler, and uORB back out through the stream).
+  A CI workflow runs it when the kit changes and weekly against PX4 `main`.
 - README badges, issue forms for bugs and feature requests, and a contributing guide.
 - Package metadata uses an SPDX licence expression (`Apache-2.0`), as current setuptools requires.
 

@@ -1,0 +1,106 @@
+name: px4-sitl
+# Applies the PX4 kit for tests/fixtures/mf_test.xml to a PX4 tree, builds PX4 SITL and
+# runs tests/test_px4_sitl.py: PX4 boots with its built-in simulator (SIH, no Gazebo),
+# receives both custom messages and streams every field back.
+#
+# Runs on changes to the PX4 kit, weekly against PX4 main (to catch upstream changes
+# that break the kit), and by hand.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "mavforge/integrations/px4.py"
+      - "mavforge/integrations/common.py"
+      - "tests/px4_apply_kit.py"
+      - "tests/test_px4_sitl.py"
+      - "tests/fixtures/mf_test.xml"
+      - ".github/workflows/px4-sitl.yml"
+  pull_request:
+    paths:
+      - "mavforge/integrations/px4.py"
+      - "mavforge/integrations/common.py"
+      - "tests/px4_apply_kit.py"
+      - "tests/test_px4_sitl.py"
+      - "tests/fixtures/mf_test.xml"
+      - ".github/workflows/px4-sitl.yml"
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_dispatch:
+    inputs:
+      px4_ref:
+        description: "PX4-Autopilot branch, tag or commit"
+        required: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  CCACHE_DIR: /github/home/.ccache
+  # The PX4 commit the kit was last verified against (v1.17 development, main).
+  PX4_PINNED: 45659d36aaabb1ca82179aa9a11bee3de0f3179c
+
+jobs:
+  sitl:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    container:
+      image: px4io/px4-dev:v1.17.0-beta1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: mavforge
+
+      - name: Choose the PX4 version
+        id: ref
+        env:
+          REQUESTED: ${{ inputs.px4_ref }}
+        run: |
+          if [ -n "$REQUESTED" ]; then ref="$REQUESTED"
+          elif [ "${{ github.event_name }}" = schedule ]; then ref=main
+          else ref="$PX4_PINNED"; fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          repository: PX4/PX4-Autopilot
+          ref: ${{ steps.ref.outputs.ref }}
+          path: px4
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: Install MAVForge
+        run: |
+          git config --global --add safe.directory '*'
+          python3 -m venv --system-site-packages "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q -e "mavforge[dev]"
+          "$RUNNER_TEMP/venv/bin/mavforge" fetch-definitions
+
+      - name: Apply the kit
+        run: |
+          "$RUNNER_TEMP/venv/bin/mavforge" px4 mavforge/tests/fixtures/mf_test.xml -o "$RUNNER_TEMP/kit"
+          "$RUNNER_TEMP/venv/bin/python" mavforge/tests/px4_apply_kit.py "$RUNNER_TEMP/kit" px4
+          git -C px4 status --short
+
+      - uses: actions/cache@v4
+        with:
+          path: /github/home/.ccache
+          key: px4-ccache-${{ steps.ref.outputs.ref }}-${{ github.run_id }}
+          restore-keys: px4-ccache-${{ steps.ref.outputs.ref }}-
+
+      - name: Build PX4 SITL
+        run: |
+          ccache -M 1G
+          make -C px4 px4_sitl_default
+          test -f px4/build/px4_sitl_default/mavlink/mf_test/mf_test.h
+
+      - name: Test the kit in SITL
+        working-directory: mavforge
+        env:
+          PX4_DIR: ${{ github.workspace }}/px4
+        run: |
+          set -o pipefail
+          "$RUNNER_TEMP/venv/bin/python" -m pytest -v -rs tests/test_px4_sitl.py | tee "$RUNNER_TEMP/pytest.log"
+          # a skip would mean the build is missing: treat it as a failure
+          grep -q "1 passed" "$RUNNER_TEMP/pytest.log"
