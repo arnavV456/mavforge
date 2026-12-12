@@ -24,6 +24,13 @@ def test_all_languages_generate(example, registry, tmp_path):
         assert any(r.path.rglob("*")), r.language
 
 
+def test_language_names_are_case_insensitive(example, registry, tmp_path):
+    res = generate(example, registry, ["python", "c++11"], tmp_path)
+    assert [r.language for r in res] == ["Python", "C++11"]
+    with pytest.raises(CodegenError, match="Unsupported"):
+        generate(example, registry, ["cobol"], tmp_path)
+
+
 def test_mavgen_errors_surface_as_codegen_error(tmp_path):
     d = Dialect("bad", messages=[Message(43001, "M", "d", [Field("a", "uint8_t"), Field("a", "uint8_t")])])
     with pytest.raises(CodegenError):

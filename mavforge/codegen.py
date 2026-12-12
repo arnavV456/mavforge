@@ -61,6 +61,8 @@ def generate(d: Dialect, registry: Registry | None, languages: list[str], out_di
              wire_protocol: str = "2.0") -> list[GenResult]:
     from pymavlink.generator import mavgen
 
+    by_lower = {name.lower(): name for name in LANGUAGES}
+    languages = [by_lower.get(lang.lower(), lang) for lang in languages]
     unknown = [lang for lang in languages if lang not in LANGUAGES]
     if unknown:
         raise CodegenError(f"Unsupported language(s): {', '.join(unknown)}. "

@@ -15,10 +15,11 @@
   organisation's own forks and vendor dialects as well as upstream. Clashes are reported as
   `MSG_ID_PRIVATE` / `MSG_NAME_PRIVATE`, or as errors when you include the private dialect;
   `suggest-id` avoids private IDs; a private file replaces an upstream file of the same name.
-- The PX4 kit is now tested inside PX4: an opt-in end-to-end test (`PX4_DIR`) applies
+- The PX4 kit is now tested inside PX4: an end-to-end test (`PX4_DIR`) applies
   the kit to PX4 v1.17, builds SITL and checks both directions field by field (ground
   station to uORB through the receiver handler, and uORB back out through the stream).
 - README badges, issue forms for bugs and feature requests, and a contributing guide.
+- Package metadata uses an SPDX licence expression (`Apache-2.0`), as current setuptools requires.
 
 **Fixes**
 - Validating an upstream dialect no longer reports false problems. A bitmask enum
@@ -33,6 +34,7 @@
   name started with a digit after its prefix, when two entries mapped to the same name,
   or when a bitmask had flags above 32 bits.
 - A non-numeric `<version>` or `<dialect>` is reported as a parse error instead of a crash.
+- `mavforge generate --lang` accepts language names in any case (`python`, `c++11`).
 - PX4 kit guide: corrected the note on which dialect PX4 builds against. Most boards
   use `common`, not `development`; only the `mavlink-dev` configurations use `development`.
 

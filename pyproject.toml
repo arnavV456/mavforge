@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,13 +7,13 @@ name = "mavforge"
 version = "0.3.0"
 description = "Design, validate, simulate and ship custom MAVLink messages: CI checks and kits for ArduPilot, PX4, MAVSDK, QGroundControl, Mission Planner and Wireshark."
 readme = "README.md"
-license = {text = "Apache-2.0"}
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 authors = [{name = "Arnav Verma"}]
 keywords = ["mavlink", "drone", "uav", "ardupilot", "px4", "qgroundcontrol", "mission-planner", "mavsdk", "protocol", "codegen"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Intended Audience :: Developers",
-  "License :: OSI Approved :: Apache Software License",
   "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
   "Programming Language :: Python :: 3 :: Only",
