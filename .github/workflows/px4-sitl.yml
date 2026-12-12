@@ -73,6 +73,7 @@ jobs:
       - name: Install MAVForge
         run: |
           git config --global --add safe.directory '*'
+          apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3-venv
           python3 -m venv --system-site-packages "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install -q -e "mavforge[dev]"
           "$RUNNER_TEMP/venv/bin/mavforge" fetch-definitions
