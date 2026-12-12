@@ -2,6 +2,12 @@
 
 Definitions are not bundled. Run ``mavforge fetch-definitions`` once, or point
 ``MAVFORGE_DEFINITIONS`` at a ``message_definitions/v1.0`` directory.
+
+Private dialects (a company's own forks or vendor files that are not published
+upstream) can be added from extra folders: ``--private-definitions DIR`` on the
+command line, or ``MAVFORGE_PRIVATE_DEFINITIONS`` (folders separated by the OS path
+separator). They are checked like upstream dialects, and a private file with the
+same name as an upstream one (a fork of ``ardupilotmega.xml``, say) replaces it.
 """
 
 from __future__ import annotations
@@ -32,6 +38,11 @@ def default_definitions_dir() -> Path:
     if env:
         return Path(env)
     return Path.home() / ".cache" / "mavforge" / "message_definitions" / "v1.0"
+
+
+def default_private_dirs() -> list[Path]:
+    env = os.environ.get("MAVFORGE_PRIVATE_DEFINITIONS", "")
+    return [Path(x) for x in env.split(os.pathsep) if x.strip()]
 
 
 def fetch_definitions(dest: Path | None = None) -> Path:
@@ -65,27 +76,50 @@ def fetch_definitions(dest: Path | None = None) -> Path:
 class Registry:
     """Lazily parses dialect files from one or more directories."""
 
-    def __init__(self, directory: Path | str | None = None):
+    def __init__(self, directory: Path | str | None = None,
+                 private_dirs: list[Path | str] | None = None):
         self.directory = Path(directory) if directory else default_definitions_dir()
+        dirs = default_private_dirs() if private_dirs is None else [Path(x) for x in private_dirs]
+        for x in dirs:
+            if not x.is_dir():
+                raise FileNotFoundError(f"private definitions folder not found: {x}")
+        self.private_dirs = dirs
         self._cache: dict[str, Dialect] = {}
 
     @property
     def available(self) -> bool:
         return (self.directory / "common.xml").exists()
 
+    def _files(self) -> dict[str, Path]:
+        """File name -> path. Private folders come last so they replace upstream files."""
+        out: dict[str, Path] = {}
+        for folder in [self.directory] + list(reversed(self.private_dirs)):
+            if folder.exists():
+                for p in folder.glob("*.xml"):
+                    out[p.name] = p
+        return out
+
+    @cached_property
+    def _private_files(self) -> set[str]:
+        files = self._files()
+        return {n for n, p in files.items() if p.parent != self.directory}
+
+    def is_private(self, dialect_name: str) -> bool:
+        """True for a dialect that comes from a private definitions folder."""
+        return f"{dialect_name}.xml" in self._private_files
+
     def names(self) -> list[str]:
-        if not self.directory.exists():
-            return []
-        return sorted(p.name for p in self.directory.glob("*.xml"))
+        return sorted(self._files())
 
     def load(self, filename: str) -> Dialect:
-        # Only plain file names inside the definitions folder (no paths, no "..").
+        # Only plain file names inside the definitions folders (no paths, no "..").
         if not isinstance(filename, str) or not INCLUDE_RE.match(filename):
             raise FileNotFoundError(f"{filename!r} is not a dialect file name")
         if filename not in self._cache:
-            path = self.directory / filename
-            if not path.exists():
-                raise FileNotFoundError(f"{filename} not found in {self.directory}")
+            path = self._files().get(filename)
+            if path is None:
+                where = ", ".join(str(x) for x in [self.directory] + self.private_dirs)
+                raise FileNotFoundError(f"{filename} not found in {where}")
             self._cache[filename] = load_dialect(path)
         return self._cache[filename]
 
@@ -140,7 +174,7 @@ class Registry:
 
     @cached_property
     def id_ranges(self) -> list[IdRange]:
-        """ID blocks allocated upstream, parsed from the comments in all.xml."""
+        """ID blocks allocated upstream, parsed from the comments in upstream's all.xml."""
         path = self.directory / "all.xml"
         if not path.exists():
             return []

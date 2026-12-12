@@ -31,6 +31,20 @@ def _load(path: str) -> Dialect:
         sys.exit(f"error: {e}")
 
 
+def _registry(a) -> Registry:
+    """Registry from --definitions / --private-definitions (falling back to the environment)."""
+    try:
+        return Registry(getattr(a, "definitions", None) or None, getattr(a, "private_definitions", None))
+    except FileNotFoundError as e:
+        sys.exit(f"error: {e}")
+
+
+def _private_arg(s) -> None:
+    s.add_argument("--private-definitions", action="append", metavar="DIR",
+                   help="folder of private dialects (your own forks or vendor files) to check against as well; "
+                   "repeatable. Default: $MAVFORGE_PRIVATE_DEFINITIONS")
+
+
 def _load_valid(path: str) -> Dialect:
     """Load a dialect for code or kit generation; refuse it if it has validation errors."""
     d = _load(path)
@@ -75,7 +89,7 @@ def cmd_new(a):
 
 def cmd_validate(a):
     d = _load(a.file)
-    diags = validate(d, Registry())
+    diags = validate(d, _registry(a))
     if a.json:
         print(json.dumps([x.to_dict() for x in diags], indent=2))
     else:
@@ -92,7 +106,7 @@ def cmd_validate(a):
 
 def cmd_check(a):
     from . import check
-    registry = Registry(a.definitions) if a.definitions else Registry()
+    registry = _registry(a)
     if a.fetch_definitions and not registry.available:
         fetch_definitions(registry.directory)
     fmt = a.format
@@ -170,7 +184,7 @@ def cmd_inspect(a):
     from .inspector import (InspectError, Inspector, Link, format_decoded, format_report,
                             inspect_file, run_live)
     d = _load(a.file)
-    registry = Registry(a.definitions) if a.definitions else Registry()
+    registry = _registry(a)
     if not registry.available:
         print(_c("warning", "note: upstream definitions not found (run `mavforge fetch-definitions`); "
                  "includes and unknown IDs cannot be named"), file=sys.stderr)
@@ -269,7 +283,7 @@ def cmd_diff(a):
 
 def cmd_merge(a):
     from .merge import merge
-    merged, conflicts = merge([_load(f) for f in a.files], a.name, Registry(), expand_includes=a.expand)
+    merged, conflicts = merge([_load(f) for f in a.files], a.name, _registry(a), expand_includes=a.expand)
     for c in conflicts:
         print(f"{_c(c.severity, c.severity.upper())} {c.kind}: {c.detail}")
     if a.output:
@@ -355,7 +369,7 @@ def cmd_bundle(a):
 
 def cmd_suggest(a):
     d = _load(a.file) if a.file else Dialect("x")
-    print(" ".join(str(i) for i in suggest_ids(d, Registry(), start=a.start, count=a.count)))
+    print(" ".join(str(i) for i in suggest_ids(d, _registry(a), start=a.start, count=a.count)))
 
 
 def cmd_serve(a):
@@ -381,6 +395,7 @@ def main(argv: list[str] | None = None) -> None:
 
     s = sub.add_parser("validate", help="check a dialect for errors and conflicts")
     s.add_argument("file"); s.add_argument("--json", action="store_true"); s.add_argument("-v", "--verbose", action="store_true")
+    _private_arg(s)
     s.set_defaults(fn=cmd_validate)
 
     s = sub.add_parser("check", help="CI / pre-commit: validate dialects and check compatibility against a git ref")
@@ -393,6 +408,7 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("--sarif", metavar="FILE", help="also write SARIF to FILE")
     s.add_argument("--definitions", metavar="DIR", help="upstream message_definitions/v1.0 directory")
     s.add_argument("--fetch-definitions", action="store_true", help="download upstream definitions if missing")
+    _private_arg(s)
     s.add_argument("-v", "--verbose", action="store_true", help="include informational notes from the validator")
     s.set_defaults(fn=cmd_check)
 
@@ -433,6 +449,7 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("--strict", action="store_true", help="exit 1 if any message would be dropped")
     s.add_argument("--json", action="store_true", help="print the report as JSON")
     s.add_argument("--definitions", help="upstream message_definitions/v1.0 directory")
+    _private_arg(s)
     s.add_argument("-v", "--verbose", action="store_true", help="print each message ID when first seen")
     s.set_defaults(fn=cmd_inspect)
 
@@ -450,6 +467,7 @@ def main(argv: list[str] | None = None) -> None:
     s = sub.add_parser("merge", help="merge dialects and report conflicts")
     s.add_argument("files", nargs="+"); s.add_argument("-o", "--output"); s.add_argument("--name", default="merged")
     s.add_argument("--expand", action="store_true", help="also merge in everything the files <include>")
+    _private_arg(s)
     s.set_defaults(fn=cmd_merge)
 
     s = sub.add_parser("px4", help="write a PX4 integration kit")
@@ -483,6 +501,7 @@ def main(argv: list[str] | None = None) -> None:
 
     s = sub.add_parser("suggest-id", help="suggest free message ids")
     s.add_argument("file", nargs="?"); s.add_argument("--start", type=int, default=43000); s.add_argument("--count", type=int, default=5)
+    _private_arg(s)
     s.set_defaults(fn=cmd_suggest)
 
     s = sub.add_parser("serve", help="run the web studio")

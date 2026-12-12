@@ -340,6 +340,10 @@ def validate(d: Dialect, registry: Registry | None = None) -> list[Diagnostic]:
     all_by_id = registry.messages_by_id() if registry and registry.available else {}
     all_by_name = registry.messages_by_name() if registry and registry.available else {}
     included_names = {x.name for x in included}
+    is_private = getattr(registry, "is_private", None)
+
+    def private(dialect_name: str) -> bool:
+        return bool(is_private and is_private(dialect_name))
 
     ids: dict[int, str] = {}
     names: dict[str, int] = {}
@@ -357,17 +361,30 @@ def validate(d: Dialect, registry: Registry | None = None) -> list[Diagnostic]:
                     "Pick an unused id. Use 'mavforge suggest-id' to find a free one.")
         elif m.id in all_by_id:
             others = [(dn, mm.name) for dn, mm in all_by_id[m.id] if dn not in included_names and dn != d.name]
-            if others:
-                who = ", ".join(f"{n} ({dn}.xml)" for dn, n in others)
+            pub = [(dn, n) for dn, n in others if not private(dn)]
+            priv = [(dn, n) for dn, n in others if private(dn)]
+            if pub:
+                who = ", ".join(f"{n} ({dn}.xml)" for dn, n in pub)
                 ctx.add("warning", "MSG_ID_UPSTREAM", f"{m.name}: id {m.id} is used upstream by {who}", p,
                         "Not a conflict for your includes, but tools that compile every dialect "
                         "(QGroundControl builds all.xml) will reject it. Pick another id.")
+            if priv:
+                who = ", ".join(f"{n} ({dn}.xml)" for dn, n in priv)
+                ctx.add("warning", "MSG_ID_PRIVATE", f"{m.name}: id {m.id} is used by {who}, a private dialect", p,
+                        "Not in your includes, but any system that loads both dialects will drop or misread "
+                        "one of the two messages. Pick another id.")
         if m.name in all_by_name and m.name not in inc_by_name:
             others = [dn for dn, _ in all_by_name[m.name] if dn not in included_names and dn != d.name]
-            if others:
+            pub = [dn for dn in others if not private(dn)]
+            priv = [dn for dn in others if private(dn)]
+            if pub:
                 ctx.add("warning", "MSG_NAME_UPSTREAM", f"{m.name}: the name is used upstream by "
-                        + ", ".join(f"{dn}.xml" for dn in others), p,
+                        + ", ".join(f"{dn}.xml" for dn in pub), p,
                         "Tools that compile every dialect (QGroundControl builds all.xml) will reject it.")
+            if priv:
+                ctx.add("warning", "MSG_NAME_PRIVATE", f"{m.name}: the name is used by the private dialect "
+                        + ", ".join(f"{dn}.xml" for dn in priv), p,
+                        "Code generated for both dialects would define the same message twice.")
         if m.id not in inc_by_id and m.id not in all_by_id:
             _check_allocation(ctx, d, "messages", m.id, m.name, p, registry)
         if m.name in inc_by_name:
@@ -389,7 +406,8 @@ def validate(d: Dialect, registry: Registry | None = None) -> list[Diagnostic]:
                     _check_allocation(ctx, d, "commands", ent.value, ent.name,
                                       f"enums[{ei}].entries[{j}]", registry)
 
-    upstream = ([pair for pairs in all_by_name.values() for pair in pairs]
+    # Only published dialects count as "standard" messages for the advisor.
+    upstream = ([pair for pairs in all_by_name.values() for pair in pairs if not private(pair[0])]
                 if all_by_name else None)
     for mi, a in advise(d, upstream):
         ctx.add("info", a.code, a.message, f"messages[{mi}]", a.hint)

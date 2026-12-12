@@ -10,6 +10,11 @@
   missing includes, unknown IDs, damaged and lost frames, signing, and non-MAVLink
   data on the port. `--expect` and `--strict` make it usable in hardware-in-the-loop
   CI; `--record` saves a live capture as a `.tlog`.
+- Private dialects: `--private-definitions DIR` (or `$MAVFORGE_PRIVATE_DEFINITIONS`, and the
+  GitHub Action's `private-definitions` input) checks your dialects against your
+  organisation's own forks and vendor dialects as well as upstream. Clashes are reported as
+  `MSG_ID_PRIVATE` / `MSG_NAME_PRIVATE`, or as errors when you include the private dialect;
+  `suggest-id` avoids private IDs; a private file replaces an upstream file of the same name.
 - The PX4 kit is now tested inside PX4: an opt-in end-to-end test (`PX4_DIR`) applies
   the kit to PX4 v1.17, builds SITL and checks both directions field by field (ground
   station to uORB through the receiver handler, and uORB back out through the stream).

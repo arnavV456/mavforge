@@ -81,6 +81,21 @@ mavforge bundle examples/drone_health.xml --lang C --lang Python
 Definitions are looked up in `~/.cache/mavforge/message_definitions/v1.0`, or
 in `$MAVFORGE_DEFINITIONS` if set.
 
+**Private dialects.** If your organisation keeps its own forks or vendor dialects
+that aren't published upstream, point MAVForge at them and it checks against those
+too:
+
+```bash
+mavforge check message_definitions --private-definitions ../company-dialects
+```
+
+An ID or message name that clashes with a private dialect is reported
+(`MSG_ID_PRIVATE`, `MSG_NAME_PRIVATE`); if your dialect `<include>`s it, the clash is
+an error. `suggest-id` avoids private IDs too. A private file with the same name as an
+upstream one (your fork of `ardupilotmega.xml`, say) replaces it. The option works on
+`validate`, `check`, `suggest-id`, `merge` and `inspect`, can be repeated, and
+defaults to `$MAVFORGE_PRIVATE_DEFINITIONS`.
+
 ## CI: catch breaking changes in pull requests
 
 `mavforge check` validates every dialect under the given paths and, with
@@ -102,6 +117,7 @@ jobs:
       - uses: arnavV456/mavforge@v0.2.1
         with:
           paths: message_definitions
+          # private-definitions: company-dialects   # also check against your private dialects
           # allow-breaking: true     # report breaking changes as warnings
           # sarif-file: mavforge.sarif
 ```
@@ -311,7 +327,7 @@ mavforge/
   crc.py         X.25 (CRC-16/MCRF4XX) and CRC_EXTRA
   wire.py        field ordering and payload layout
   codec.py       v1/v2 frame encode/decode with a byte map
-  registry.py    upstream definitions: download, include closure, ID index
+  registry.py    upstream and private definitions: download, include closure, ID index
   validate.py    rule engine (stable diagnostic codes)
   id_ranges.py   upstream ID allocations parsed from all.xml comments
   advisor.py     "could a standard message do this?"

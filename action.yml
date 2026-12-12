@@ -26,6 +26,12 @@ inputs:
   definitions:
     description: Path to an upstream message_definitions/v1.0 folder. Empty = download from mavlink/mavlink.
     default: ""
+  private-definitions:
+    description: >
+      Folders of private dialects (your own forks or vendor files that are not
+      published upstream), space separated. Your dialects are checked against these
+      too, so an ID or name clash with them is reported.
+    default: ""
   python-version:
     description: Python version used to run MAVForge.
     default: "3.12"
@@ -56,6 +62,7 @@ runs:
         INPUT_ALLOW_BREAKING: ${{ inputs.allow-breaking }}
         INPUT_SARIF: ${{ inputs.sarif-file }}
         INPUT_DEFINITIONS: ${{ inputs.definitions }}
+        INPUT_PRIVATE_DEFINITIONS: ${{ inputs.private-definitions }}
         PR_BASE: ${{ github.event.pull_request.base.sha }}
         PUSH_BEFORE: ${{ github.event.before }}
       run: |
@@ -78,6 +85,8 @@ runs:
         if [ -n "$INPUT_DEFINITIONS" ]; then args+=(--definitions "$INPUT_DEFINITIONS")
         else args+=(--fetch-definitions)
         fi
+        read -ra private_dirs <<< "$INPUT_PRIVATE_DEFINITIONS"
+        for dir in "${private_dirs[@]}"; do args+=(--private-definitions "$dir"); done
         read -ra paths <<< "$INPUT_PATHS"
 
         mavforge "${args[@]}" -- "${paths[@]}"
