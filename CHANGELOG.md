@@ -1,5 +1,37 @@
 # Changelog
 
+## Unreleased
+
+**New**
+- MAVLink 2 signing. `mavforge signing key` makes a key (random, or from a passphrase the
+  way MAVProxy's `signing setup` does), `signing setup` prints the SETUP_SIGNING frame that
+  stores it on a vehicle, and `signing sign` / `signing verify` work on single frames.
+  `inspect --key` (or `--passphrase`, or `$MAVFORGE_SIGNING_KEY`) verifies every signed frame
+  per stream and reports bad signatures (`SIGNATURE_BAD`), replayed timestamps
+  (`SIGNATURE_REPLAY`) and unsigned frames (`UNSIGNED`). `simulate` and `command` can sign
+  the frames they print. Signatures match pymavlink byte for byte, and an opt-in test gives
+  ArduCopter SITL a key with the SETUP_SIGNING frame and verifies what it sends.
+- Command designer. In the studio, each entry of a `MAV_CMD` enum opens a parameter table
+  (label, units, enum, range, default, description for param1 to param7) and flags
+  (`hasLocation`, `isDestination`, `mission`, `command`). `mavforge command` lists a dialect's
+  commands and encodes any of them as `COMMAND_LONG` or `COMMAND_INT`, with parameters given
+  by index or label, range-checked, and enum entries accepted by name. New validator checks:
+  `CMD_ID_RANGE`, `CMD_PARAM_INDEX`, `CMD_PARAM_DUPLICATE`, `CMD_PARAM_NUMBER`,
+  `CMD_PARAM_RANGE`, `CMD_PARAM_DEFAULT`, `CMD_PARAM_ENUM`, `CMD_ATTRIBUTE`,
+  `CMD_DESTINATION`, `CMD_PARAM_LABELS`, and unknown parameter units.
+- Link budget. `mavforge budget` adds up the bytes per second of the message rates you plan
+  (`--rate NAME=HZ`, `--plan FILE.json`) or measures them from a `.tlog` (`--from-log`), and
+  compares them with the link (`--baud` or `--bytes-per-sec`, `--efficiency`, `--headroom`,
+  `--signed`). `--strict` exits 1 when the plan does not fit. The studio has a Budget tab.
+- Studio API: `budget`, `commands` and `command` endpoints.
+
+**Fixes**
+- Enum entry attributes (`hasLocation`, `isDestination`, `mission`, `command`, ...) are now
+  kept when a dialect is read and written; before, they were dropped.
+- Attribute names in a project (field attributes, command parameters, `deprecated`) are
+  checked. Before, a crafted project sent to the studio API could inject XML into the
+  generated dialect file.
+
 ## 0.3.0 (2026-12-14)
 
 **New**

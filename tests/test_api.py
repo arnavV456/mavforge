@@ -32,3 +32,32 @@ def test_docs_and_generate_return_raw(example, registry):
 def test_meta_without_definitions():
     m = dispatch(Registry("/nonexistent"), "GET", "meta")
     assert m["definitions_available"] is False and "C" in m["languages"]
+
+
+def test_budget_route(example, registry):
+    d = example.to_dict()
+    r = dispatch(registry, "POST", "budget", {}, {"dialect": d, "baud": 57600,
+                                                  "rates": [{"message": "DRONE_HEALTH", "rate_hz": 5},
+                                                            {"message": "ATTITUDE", "rate_hz": "10"}]})
+    assert r["verdict"] == "ok" and {m["name"] for m in r["messages"]} == {"DRONE_HEALTH", "ATTITUDE"}
+    for bad in ({"rates": []}, {"rates": [{"message": "ATTITUDE", "rate_hz": 0}]},
+                {"rates": [{"message": "NOPE", "rate_hz": 1}]}, {"rates": [1]},
+                {"rates": [{"message": "ATTITUDE", "rate_hz": 1}], "baud": [1]}):
+        with pytest.raises(ApiError):
+            dispatch(registry, "POST", "budget", {}, {"dialect": d, "baud": 57600, **bad})
+    with pytest.raises(ApiError):  # no link speed
+        dispatch(registry, "POST", "budget", {}, {"dialect": d, "rates": [{"message": "ATTITUDE", "rate_hz": 1}]})
+
+
+def test_command_routes(registry):
+    from mavforge.xmlio import load_dialect
+    from pathlib import Path
+    d = load_dialect(Path(__file__).parent / "fixtures" / "mf_test.xml").to_dict()
+    cs = dispatch(registry, "POST", "commands", {}, {"dialect": d})
+    assert cs[0]["name"] == "MAV_CMD_MF_SET_GAIN"
+    r = dispatch(registry, "POST", "command", {}, {"dialect": d, "command": "MF_SET_GAIN", "params": {"gain": 3}})
+    assert r["message"] == "COMMAND_LONG" and r["params"][0] == 3 and r["hex"].startswith("FD")
+    for bad in ({"command": "NOPE"}, {"command": "MF_SET_GAIN", "params": [1]},
+                {"command": "MF_SET_GAIN", "params": {"9": 1}}):
+        with pytest.raises(ApiError):
+            dispatch(registry, "POST", "command", {}, {"dialect": d, **bad})

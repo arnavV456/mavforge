@@ -213,6 +213,67 @@ def generate(registry: Registry, query: dict, body: dict) -> Raw:
     return Raw(data, "application/zip", f"{d.name}.zip")
 
 
+def _num(body: dict, key: str, default: float | None = None) -> float | None:
+    v = body.get(key, default)
+    if v is None or v == "":
+        return None
+    if isinstance(v, bool) or not isinstance(v, (int, float, str)):
+        raise ApiError(422, f"field '{key}' must be a number")
+    try:
+        return float(v)
+    except ValueError:
+        raise ApiError(422, f"field '{key}' must be a number")
+
+
+def budget_(registry: Registry, query: dict, body: dict) -> dict:
+    from .budget import BudgetError, Catalogue, capacity, plan
+    d = _dialect(body)
+    rates = _need(body, "rates", list)
+    try:
+        baud, bps = _num(body, "baud"), _num(body, "bytes_per_sec")
+        cap = capacity(baud=int(baud) if baud is not None else None, bytes_per_s=bps,
+                       efficiency=_num(body, "efficiency", 1.0))
+        cat = Catalogue(d, registry)
+        entries = []
+        for r in rates:
+            if not isinstance(r, dict) or not isinstance(r.get("message"), str):
+                raise ApiError(422, "each rate needs a message name and a rate")
+            hz = _num(r, "rate_hz")
+            if hz is None or not hz > 0:
+                raise ApiError(422, f"{r['message']}: the rate must be a positive number")
+            entries.append((*cat.find(r["message"]), hz))
+        if not entries:
+            raise ApiError(422, "add at least one message and rate")
+        return plan(entries, cap, signed=bool(body.get("signed")), v1=bool(body.get("v1")),
+                    headroom=_num(body, "headroom", 0.2))
+    except BudgetError as e:
+        raise ApiError(400, str(e))
+
+
+def commands_(registry: Registry, query: dict, body: dict) -> list:
+    from .command import commands, describe
+    return [describe(c) for c in commands(_dialect(body), registry)]
+
+
+def command_(registry: Registry, query: dict, body: dict) -> dict:
+    from .command import CommandError, _enums as cmd_enums, encode_command, fill, find
+    d = _dialect(body)
+    params = body.get("params") or {}
+    if not isinstance(params, dict):
+        raise ApiError(422, "field 'params' must be an object")
+    try:
+        c = find(d, registry, _need(body, "command"))
+        vals = fill(c, params, cmd_enums(d, registry))
+        fr = encode_command(c, vals, target_system=int(_num(body, "target_system", 1)),
+                            target_component=int(_num(body, "target_component", 1)),
+                            use_int=bool(body.get("int")), frame=int(_num(body, "frame", 0)))
+    except (CommandError, EncodeError, ValueError) as e:
+        raise ApiError(400, str(e))
+    return {"command": c.name, "value": c.value, "message": "COMMAND_INT" if body.get("int") else "COMMAND_LONG",
+            "params": [None if v != v else v for v in vals], "hex": fr.hex,
+            "segments": [s.__dict__ for s in fr.segments]}
+
+
 ROUTES: dict[tuple[str, str], Callable[[Registry, dict, dict], Any]] = {
     ("GET", "meta"): meta,
     ("GET", "enums"): enums,
@@ -226,6 +287,9 @@ ROUTES: dict[tuple[str, str], Callable[[Registry, dict, dict], Any]] = {
     ("POST", "diff"): diff_,
     ("POST", "merge"): merge_,
     ("POST", "generate"): generate,
+    ("POST", "budget"): budget_,
+    ("POST", "commands"): commands_,
+    ("POST", "command"): command_,
 }
 
 

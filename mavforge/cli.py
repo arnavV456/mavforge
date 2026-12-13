@@ -164,11 +164,27 @@ def cmd_simulate(a):
                     mavlink_version=d.version or 3)
     except EncodeError as e:
         sys.exit(f"error: {e}")
+    key = _signing_key(a, required=False) if (a.key or a.passphrase) else None
+    if key is not None:
+        from .signing import SigningError, sign
+        if a.v1:
+            sys.exit("error: MAVLink 1 frames cannot be signed")
+        try:
+            fr.data = sign(fr.data, key, link_id=a.link_id, timestamp=a.timestamp, crc_extra=fr.crc_extra)
+        except SigningError as e:
+            sys.exit(f"error: {e}")
+        from .codec import Segment
+        n = len(fr.data)
+        fr.crc = int.from_bytes(fr.data[n - 15: n - 13], "little")
+        fr.segments = [x for x in fr.segments if x.kind != "checksum"] + [
+            Segment(n - 15, n - 13, "CHECKSUM", "checksum"), Segment(n - 13, n - 12, "LINK_ID", "signature"),
+            Segment(n - 12, n - 6, "TIMESTAMP", "signature"), Segment(n - 6, n, "SIGNATURE", "signature")]
     print(fr.hex)
     if a.verbose:
         for s in fr.segments:
-            print(f"  [{s.start:3d}:{s.end:3d}] {s.kind:<8} {s.label:<16} {fr.data[s.start:s.end].hex(' ').upper()}")
-        print(f"  crc_extra={fr.crc_extra} checksum=0x{fr.crc:04X} payload {fr.payload_sent}/{fr.payload_full} bytes")
+            print(f"  [{s.start:3d}:{s.end:3d}] {s.kind:<9} {s.label:<16} {fr.data[s.start:s.end].hex(' ').upper()}")
+        print(f"  crc_extra={fr.crc_extra} checksum=0x{fr.crc:04X} payload {fr.payload_sent}/{fr.payload_full} bytes"
+              + (", signed" if key is not None else ""))
 
 
 def cmd_decode(a):
@@ -188,7 +204,7 @@ def cmd_inspect(a):
     if not registry.available:
         print(_c("warning", "note: upstream definitions not found (run `mavforge fetch-definitions`); "
                  "includes and unknown IDs cannot be named"), file=sys.stderr)
-    ins = Inspector(d, registry, dialect_path=a.file)
+    ins = Inspector(d, registry, dialect_path=a.file, signing_key=_signing_key(a, required=False))
     show = None
     if a.show is not None:
         want = {x.upper() for x in a.show}
@@ -246,6 +262,188 @@ def cmd_inspect(a):
         sys.exit(1)
     if a.strict and any(f["severity"] == "drop" for f in rep["findings"]):
         sys.exit(1)
+
+
+def _signing_key(a, required: bool = True) -> bytes | None:
+    from .signing import SigningError, key_from_passphrase, parse_key
+    try:
+        if getattr(a, "key", None):
+            return parse_key(a.key)
+        if getattr(a, "passphrase", None):
+            return key_from_passphrase(a.passphrase)
+        env = os.environ.get("MAVFORGE_SIGNING_KEY")
+        if env:
+            return parse_key(env)
+    except SigningError as e:
+        sys.exit(f"error: {e}")
+    if required:
+        sys.exit("error: give the key with --key HEX or --passphrase TEXT (or $MAVFORGE_SIGNING_KEY)")
+    return None
+
+
+def _key_args(s, what: str) -> None:
+    g = s.add_mutually_exclusive_group()
+    g.add_argument("--key", metavar="HEX", help=f"32-byte signing key as 64 hex digits {what}")
+    g.add_argument("--passphrase", metavar="TEXT",
+                   help="make the key from a passphrase (SHA-256, as MAVProxy's `signing setup` does)")
+
+
+def cmd_signing(a):
+    from .signing import (SigningError, key_from_passphrase, random_key, setup_signing_frame,
+                          timestamp_now)
+    if a.action == "key":
+        key = key_from_passphrase(a.passphrase) if a.passphrase else random_key()
+        if a.json:
+            print(json.dumps({"key": key.hex(), "from": "passphrase" if a.passphrase else "random"}))
+            return
+        print(key.hex())
+        if not a.passphrase:
+            print(_c("dim", "random key: store it somewhere safe; it cannot be recovered from the vehicle"),
+                  file=sys.stderr)
+        return
+    key = _signing_key(a)
+    if a.action == "setup":
+        ts = a.timestamp if a.timestamp is not None else timestamp_now()
+        try:
+            fr = setup_signing_frame(key, a.target_system, a.target_component, timestamp=ts,
+                                     sysid=a.sysid, compid=a.compid)
+        except (SigningError, EncodeError) as e:
+            sys.exit(f"error: {e}")
+        if a.output:
+            Path(a.output).write_bytes(fr.data)
+        if a.json:
+            print(json.dumps({"frame": fr.data.hex(), "target_system": a.target_system,
+                              "target_component": a.target_component, "initial_timestamp": ts}))
+            return
+        print(fr.hex)
+        print(_c("dim", f"SETUP_SIGNING for system {a.target_system} component {a.target_component}, "
+                 f"initial timestamp {ts}. It carries the key in clear text: send it over USB, not a radio. "
+                 "ArduPilot ignores it while armed."), file=sys.stderr)
+        return
+    if a.action == "sign":
+        from .signing import sign
+        try:
+            data = bytes.fromhex(a.hex.replace(" ", ""))
+            out = sign(data, key, link_id=a.link_id,
+                       timestamp=a.timestamp if a.timestamp is not None else None, crc_extra=a.crc_extra)
+        except (ValueError, SigningError) as e:
+            sys.exit(f"error: {e}")
+        print(out.hex(" ").upper())
+        return
+    if a.action == "verify":
+        from .signing import split, verify
+        try:
+            data = bytes.fromhex(a.hex.replace(" ", ""))
+            sig = split(data)
+        except (ValueError, SigningError) as e:
+            sys.exit(f"error: {e}")
+        if sig is None:
+            sys.exit("error: the frame is not signed")
+        ok = verify(data, key)
+        import time as _t
+        when = _t.strftime("%Y-%m-%d %H:%M:%S UTC", _t.gmtime(sig.unix_time))
+        print(f"{'valid' if ok else 'INVALID'} signature, link {sig.link_id}, timestamp {sig.timestamp} ({when})")
+        if not ok:
+            sys.exit(1)
+
+
+def cmd_budget(a):
+    from .budget import BudgetError, Catalogue, capacity, format_budget, measure, parse_rates, plan
+    d = _load(a.file) if a.file else None
+    registry = _registry(a)
+    try:
+        cap = capacity(baud=a.baud, bytes_per_s=a.bytes_per_sec, efficiency=a.efficiency)
+        if a.from_log:
+            if a.rate:
+                sys.exit("error: use --rate or --from-log, not both")
+            rep = measure(a.from_log, d, registry, cap, headroom=a.headroom, sysid=a.sysid)
+        else:
+            rates = parse_rates(a.rate or [])
+            if a.plan:
+                try:
+                    data = json.loads(Path(a.plan).read_text())
+                except (OSError, ValueError) as e:
+                    sys.exit(f"error: {a.plan}: {e}")
+                if not isinstance(data, dict) or not all(isinstance(v, (int, float)) for v in data.values()):
+                    sys.exit(f"error: {a.plan}: expected a JSON object of message name -> rate in Hz")
+                rates = parse_rates([f"{k}={v}" for k, v in data.items()]) + rates
+            if not rates:
+                sys.exit("error: give the planned rates with --rate MESSAGE=HZ (repeatable), --plan FILE.json, "
+                         "or measure them with --from-log FILE.tlog")
+            cat = Catalogue(d, registry)
+            entries = [(*cat.find(n), hz) for n, hz in rates]
+            rep = plan(entries, cap, signed=a.signed, v1=a.v1, headroom=a.headroom)
+    except (BudgetError, OSError) as e:
+        sys.exit(f"error: {e}")
+    if a.json:
+        print(json.dumps(rep, indent=2))
+    else:
+        print(format_budget(rep, _c))
+    if a.strict and rep["verdict"] != "ok":
+        sys.exit(1)
+
+
+def cmd_command(a):
+    from .command import CommandError, commands, describe, encode_command, fill, find, _enums
+    d = _load(a.file)
+    registry = _registry(a)
+    if a.list or not a.name:
+        own = [c for c in commands(d, registry) if a.all or c.source == "dialect"]
+        if a.json:
+            print(json.dumps([describe(c) for c in own], indent=2))
+            return
+        if not own:
+            print(f"{d.name} defines no MAV_CMD entries" + ("" if a.all else " (--all lists the included ones too)"))
+            return
+        for c in own:
+            info = describe(c)
+            flags = f"  [{', '.join(info['flags'])}]" if info["flags"] else ""
+            print(f"{c.value:>6}  {c.name}{flags}")
+            for p in info["params"]:
+                bits = [p.get("label") or "-"]
+                if p.get("units"):
+                    bits.append(p["units"])
+                if p.get("enum"):
+                    bits.append(p["enum"])
+                rng = [p.get("minValue"), p.get("maxValue")]
+                if any(rng):
+                    bits.append(f"[{rng[0] or ''}..{rng[1] or ''}]")
+                print(f"          param{p['index']}: {' '.join(bits)}")
+        return
+    given: dict[str, str] = {}
+    for kv in a.param or []:
+        k, sep, v = kv.partition("=")
+        if not sep:
+            sys.exit(f"error: {kv!r}: expected PARAM=VALUE (index, paramN or label)")
+        if k in given:
+            sys.exit(f"error: {k} is given twice")
+        given[k] = v
+    try:
+        tgt = a.target.split("/")
+        ts, tc = int(tgt[0]), int(tgt[1]) if len(tgt) > 1 else 0
+        c = find(d, registry, a.name)
+        vals = fill(c, given, _enums(d, registry))
+        fr = encode_command(c, vals, target_system=ts, target_component=tc, use_int=a.int, frame=a.frame,
+                            confirmation=a.confirmation, sysid=a.sysid, compid=a.compid, seq=a.seq)
+    except (CommandError, EncodeError, ValueError) as e:
+        sys.exit(f"error: {e}")
+    key = _signing_key(a, required=False) if (a.key or a.passphrase) else None
+    data = fr.data
+    if key is not None:
+        from .signing import sign
+        data = sign(data, key, link_id=a.link_id, crc_extra=fr.crc_extra)
+    if a.json:
+        print(json.dumps({"command": c.name, "value": c.value, "message": "COMMAND_INT" if a.int else "COMMAND_LONG",
+                          "params": [None if v != v else v for v in vals], "frame": data.hex()}))
+        return
+    print(data.hex(" ").upper())
+    if a.verbose:
+        print(f"  {'COMMAND_INT' if a.int else 'COMMAND_LONG'} {c.name} ({c.value}) to {ts}/{tc}")
+        for i, v in enumerate(vals, 1):
+            p = c.param(i) or {}
+            label = p.get("label", "")
+            units = f" {p['units']}" if p.get("units") else ""
+            print(f"  param{i} = {v:g}{units}" + (f"  ({label})" if label else ""))
 
 
 def cmd_generate(a):
@@ -424,6 +622,9 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("--sample", action="store_true", help="start from sample values")
     s.add_argument("--v1", action="store_true"); s.add_argument("--sysid", type=int, default=1)
     s.add_argument("--compid", type=int, default=1); s.add_argument("--seq", type=int, default=0)
+    _key_args(s, "to sign the frame")
+    s.add_argument("--link-id", type=int, default=0, help="link ID for a signed frame")
+    s.add_argument("--timestamp", type=int, help="signing timestamp, 10 us units since 2015 (default: now)")
     s.add_argument("-v", "--verbose", action="store_true")
     s.set_defaults(fn=cmd_simulate)
 
@@ -450,8 +651,88 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("--json", action="store_true", help="print the report as JSON")
     s.add_argument("--definitions", help="upstream message_definitions/v1.0 directory")
     _private_arg(s)
+    _key_args(s, "to verify signed frames (default: $MAVFORGE_SIGNING_KEY)")
     s.add_argument("-v", "--verbose", action="store_true", help="print each message ID when first seen")
     s.set_defaults(fn=cmd_inspect)
+
+    s = sub.add_parser("signing", help="MAVLink 2 signing: make a key, a SETUP_SIGNING frame, sign or verify a frame",
+                       description="MAVLink 2 signing helpers. To check the signing on a link or a log, use "
+                       "`mavforge inspect DIALECT SOURCE --key HEX`.")
+    ss = s.add_subparsers(dest="action", required=True)
+    k = ss.add_parser("key", help="print a new key (random, or from a passphrase)")
+    k.add_argument("--passphrase", metavar="TEXT", help="derive the key from a passphrase, as MAVProxy does")
+    k.add_argument("--json", action="store_true")
+    k.set_defaults(fn=cmd_signing)
+    k = ss.add_parser("setup", help="print the SETUP_SIGNING frame that gives a vehicle the key",
+                      description="Print an unsigned SETUP_SIGNING frame (hex) that stores the key on the target. "
+                      "It carries the key in clear text, so send it over USB. A key of all zeros with timestamp 0 "
+                      "turns signing off on ArduPilot.")
+    _key_args(k, "(default: $MAVFORGE_SIGNING_KEY)")
+    k.add_argument("--target-system", type=int, default=1)
+    k.add_argument("--target-component", type=int, default=0)
+    k.add_argument("--timestamp", type=int, help="initial timestamp in 10 us units since 2015 (default: now)")
+    k.add_argument("--sysid", type=int, default=255, help="sender system ID (default 255, a GCS)")
+    k.add_argument("--compid", type=int, default=190, help="sender component ID (default 190, MAV_COMP_ID_MISSIONPLANNER)")
+    k.add_argument("-o", "--output", metavar="FILE", help="also write the frame's bytes to FILE")
+    k.add_argument("--json", action="store_true")
+    k.set_defaults(fn=cmd_signing)
+    k = ss.add_parser("sign", help="sign an unsigned MAVLink 2 frame (hex)")
+    k.add_argument("hex")
+    _key_args(k, "(default: $MAVFORGE_SIGNING_KEY)")
+    k.add_argument("--link-id", type=int, default=0)
+    k.add_argument("--timestamp", type=int, help="10 us units since 2015 (default: now)")
+    k.add_argument("--crc-extra", type=int, help="the message's CRC_EXTRA (default: solved from the frame)")
+    k.set_defaults(fn=cmd_signing)
+    k = ss.add_parser("verify", help="check one signed frame (hex) against a key")
+    k.add_argument("hex")
+    _key_args(k, "(default: $MAVFORGE_SIGNING_KEY)")
+    k.set_defaults(fn=cmd_signing)
+
+    s = sub.add_parser("budget", help="link budget: will your message rates fit on the link?",
+                       description="Add up the bytes per second your messages need at the rates you plan (or the "
+                       "rates measured in a .tlog) and compare them with the link. Message names can come from your "
+                       "dialect, its includes or any upstream dialect.")
+    s.add_argument("file", nargs="?", help="dialect XML (optional when every message is upstream)")
+    s.add_argument("--rate", action="append", metavar="MESSAGE=HZ", help="a planned stream, e.g. ATTITUDE=10 (repeatable)")
+    s.add_argument("--plan", metavar="FILE.json", help='planned rates as JSON: {"ATTITUDE": 10, "GPS_RAW_INT": 5}')
+    s.add_argument("--from-log", metavar="FILE.tlog", help="measure the rates and frame sizes in a telemetry log instead")
+    s.add_argument("--sysid", type=int, help="with --from-log: count only this system's frames")
+    g = s.add_mutually_exclusive_group(required=True)
+    g.add_argument("--baud", type=int, help="serial link baud rate (8N1: 10 bits per byte), e.g. 57600")
+    g.add_argument("--bytes-per-sec", type=float, help="link capacity in bytes per second")
+    s.add_argument("--efficiency", type=float, default=1.0,
+                   help="fraction of the link rate left after the radio's own framing and error correction (default 1)")
+    s.add_argument("--headroom", type=float, default=0.2,
+                   help="fraction of the link to keep free for parameters, missions and retries (default 0.2)")
+    s.add_argument("--signed", action="store_true", help="frames are signed (13 more bytes each)")
+    s.add_argument("--v1", action="store_true", help="MAVLink 1 frames")
+    s.add_argument("--strict", action="store_true", help="exit 1 unless the plan fits with the headroom kept")
+    s.add_argument("--json", action="store_true")
+    s.add_argument("--definitions", help="upstream message_definitions/v1.0 directory")
+    _private_arg(s)
+    s.set_defaults(fn=cmd_budget)
+
+    s = sub.add_parser("command", help="list a dialect's MAV_CMD commands, or encode one as COMMAND_LONG/COMMAND_INT",
+                       description="With a command name, print the COMMAND_LONG (or COMMAND_INT) frame that sends it. "
+                       "Parameters are given by index (3, param3) or label, are checked against minValue/maxValue, "
+                       "and accept enum entry names. Unset parameters take their default, else 0.")
+    s.add_argument("file", help="dialect XML")
+    s.add_argument("name", nargs="?", help="command name (with or without MAV_CMD_) or number")
+    s.add_argument("--param", "-p", action="append", metavar="PARAM=VALUE")
+    s.add_argument("--target", default="1/1", metavar="SYS/COMP", help="target system/component (default 1/1)")
+    s.add_argument("--int", action="store_true", help="send as COMMAND_INT (params 5 and 6 as integers)")
+    s.add_argument("--frame", type=int, default=0, help="MAV_FRAME for COMMAND_INT (default 0, MAV_FRAME_GLOBAL)")
+    s.add_argument("--confirmation", type=int, default=0)
+    s.add_argument("--sysid", type=int, default=255); s.add_argument("--compid", type=int, default=190)
+    s.add_argument("--seq", type=int, default=0)
+    _key_args(s, "to sign the frame")
+    s.add_argument("--link-id", type=int, default=0)
+    s.add_argument("--list", action="store_true", help="list the dialect's commands and their parameters")
+    s.add_argument("--all", action="store_true", help="with --list: include commands from the includes")
+    s.add_argument("--json", action="store_true"); s.add_argument("-v", "--verbose", action="store_true")
+    s.add_argument("--definitions", help="upstream message_definitions/v1.0 directory")
+    _private_arg(s)
+    s.set_defaults(fn=cmd_command)
 
     s = sub.add_parser("generate", help="generate code with mavgen")
     s.add_argument("file"); s.add_argument("--lang", action="append", help="C, C++11, Python, Java, C#, TypeScript, JavaScript, Lua, Swift")

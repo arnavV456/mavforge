@@ -285,6 +285,75 @@ def _check_texts(ctx: _Ctx, d: Dialect) -> None:
             check(f.units, f"messages[{mi}].fields[{fi}]", f"{m.name}.{f.name} units", "label")
 
 
+_BOOL = {"true", "false"}
+
+
+def _num(v: str | None) -> float | None:
+    """A float attribute (NaN allowed), or None if it is not a number."""
+    try:
+        return float(v)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
+
+
+def _check_commands(ctx: _Ctx, d: Dialect, enums: dict[str, Enum], units_ok: frozenset[str]) -> None:
+    """MAV_CMD entries: IDs that fit COMMAND_LONG, and well-formed <param> definitions."""
+    for ei, e in enumerate(d.enums):
+        if e.name != "MAV_CMD":
+            continue
+        for j, ent in enumerate(e.resolved_entries()):
+            ep = f"enums[{ei}].entries[{j}]"
+            if ent.value is not None and ent.value > 65535:
+                ctx.add("error", "CMD_ID_RANGE", f"{ent.name} = {ent.value}: command numbers must fit in "
+                        "COMMAND_LONG.command, a uint16_t (0..65535)", ep)
+            for k, v in ent.extra.items():
+                if v.lower() not in _BOOL:
+                    ctx.add("error", "CMD_ATTRIBUTE", f"{ent.name}: {k}=\"{v}\" must be true or false", ep)
+            flags = {k for k, v in ent.extra.items() if v.lower() == "true"}
+            if "isDestination" in flags and "hasLocation" not in flags:
+                ctx.add("warning", "CMD_DESTINATION", f"{ent.name}: isDestination needs hasLocation as well", ep,
+                        "The schema defines isDestination as requiring hasLocation (the position in params 5, 6, 7).")
+            seen: set[int] = set()
+            for p in ent.params:
+                raw = p.get("index", "")
+                what = f"{ent.name} param {raw or '?'}"
+                try:
+                    idx = int(raw)
+                except ValueError:
+                    idx = 0
+                if not 1 <= idx <= 7:
+                    ctx.add("error", "CMD_PARAM_INDEX", f"{what}: the index must be 1 to 7", ep,
+                            "COMMAND_LONG and COMMAND_INT carry seven parameters, param1 to param7.")
+                    continue
+                if idx in seen:
+                    ctx.add("error", "CMD_PARAM_DUPLICATE", f"{ent.name}: param {idx} is defined twice", ep)
+                seen.add(idx)
+                for key in ("minValue", "maxValue", "increment", "default"):
+                    if p.get(key) not in (None, "") and _num(p.get(key)) is None:
+                        ctx.add("error", "CMD_PARAM_NUMBER", f"{what}: {key} '{p.get(key)}' is not a number", ep)
+                dp = p.get("decimalPlaces")
+                if dp not in (None, "") and not (dp.isdigit() and int(dp) <= 255):
+                    ctx.add("error", "CMD_PARAM_NUMBER", f"{what}: decimalPlaces '{dp}' must be a whole number", ep)
+                if p.get("reserved") not in (None, "") and p.get("reserved", "").lower() not in _BOOL:
+                    ctx.add("error", "CMD_ATTRIBUTE", f"{what}: reserved must be true or false", ep)
+                lo, hi = _num(p.get("minValue")), _num(p.get("maxValue"))
+                if lo is not None and hi is not None and lo > hi:
+                    ctx.add("error", "CMD_PARAM_RANGE", f"{what}: minValue {lo:g} is above maxValue {hi:g}", ep)
+                df = _num(p.get("default"))
+                if df is not None and df == df and ((lo is not None and df < lo) or (hi is not None and df > hi)):
+                    ctx.add("warning", "CMD_PARAM_DEFAULT", f"{what}: the default {df:g} is outside "
+                            f"[{'' if lo is None else f'{lo:g}'}, {'' if hi is None else f'{hi:g}'}]", ep)
+                if p.get("units") and units_ok and p["units"] not in units_ok:
+                    ctx.add("warning", "UNITS_UNKNOWN", f"{what}: units '{p['units']}' are not in the MAVLink "
+                            "schema's list", ep)
+                if p.get("enum") and p["enum"] not in enums:
+                    ctx.add("warning", "CMD_PARAM_ENUM", f"{what}: enum '{p['enum']}' is not defined in the "
+                            "dialect or its includes", ep)
+            if seen and not any(p.get("label") for p in ent.params) and ent.params:
+                ctx.add("info", "CMD_PARAM_LABELS", f"{ent.name}: no parameter has a label", ep,
+                        "Ground stations show the label next to each value; the kits use it to name arguments.")
+
+
 def validate(d: Dialect, registry: Registry | None = None) -> list[Diagnostic]:
     ctx = _Ctx()
 
@@ -334,6 +403,8 @@ def validate(d: Dialect, registry: Registry | None = None) -> list[Diagnostic]:
         else:
             enums[e.name] = e
         _check_enum(ctx, e, ei)
+
+    _check_commands(ctx, d, enums, allowed_units())
 
     inc_by_id = registry.messages_by_id(included) if included else {}
     inc_by_name = registry.messages_by_name(included) if included else {}

@@ -122,3 +122,15 @@ ul.plain li{display:flex;justify-content:space-between;padding:.2rem 0;border-bo
   .grid2{grid-template-columns:1fr}
   .checks.cols{grid-template-columns:1fr}
 }
+/* MAV_CMD designer and link budget */
+tr.cmd-designer>td{padding:.5rem .4rem .8rem;background:var(--accent-weak);border-left:3px solid var(--accent)}
+table.fields.params{table-layout:fixed;width:100%;margin:.4rem 0}
+table.fields.params td:first-child{font-size:.78rem}
+.cmd-flags{display:flex;flex-wrap:wrap;gap:.3rem 1.2rem;margin-bottom:.3rem}
+.cmd-flags label{display:inline-flex;align-items:center;gap:.4rem;white-space:nowrap;font-size:.85rem}
+.cmd-flags input{width:auto;margin:0}
+.error-text{color:var(--err);font-weight:600}
+.warn-text{color:var(--warn);font-weight:600}
+.ok-text{color:var(--ok);font-weight:600}
+#tab-budget table.fields{table-layout:auto}
+[hidden]{display:none!important}

@@ -13,7 +13,9 @@ your dialect can decode, and for everything else works out the reason:
   version the sender was built from.
 * **Unknown message ID**: it names the message from the upstream MAVLink
   dialects, so you know which include is missing.
-* **Signed frames**, unknown incompatibility flags, MAVLink 1 frames whose
+* **Signed frames**: with the signing key it verifies each signature and
+  timestamp the way a receiver does (bad signatures, replays, unsigned frames).
+* Unknown incompatibility flags, MAVLink 1 frames whose
   length does not match, payloads longer than your definition, sequence gaps
   (lost frames) and line noise.
 """
@@ -449,7 +451,9 @@ class Finding:
 
 class Inspector:
     def __init__(self, dialect: Dialect, registry: Registry | None = None,
-                 dialect_path: str | Path | None = None):
+                 dialect_path: str | Path | None = None, signing_key: bytes | None = None):
+        from .signing import SigningChecker
+        self.signing = SigningChecker(signing_key) if signing_key is not None else None
         self.dialect = dialect
         self.registry = registry if registry is not None and registry.available else None
         self.dialect_path = Path(dialect_path) if dialect_path else None
@@ -513,6 +517,8 @@ class Inspector:
             st.v2 += 1
         if fr.signed:
             st.signed += 1
+        if self.signing is not None and fr.version == 2:
+            self.signing.add(fr.data, fr.sysid, fr.compid, fr.msgid)
         if fr.incompat & ~INCOMPAT_SIGNED:
             st.bad_flags += 1
         st.lengths[fr.length] += 1
@@ -700,7 +706,7 @@ class Inspector:
                 out.append(Finding("warn", "CORRUPTED", mid,
                                    f"{label}: {st.corrupted} frames are damaged (no CRC_EXTRA makes their checksum "
                                    "valid). Check the link: baud rate, wiring, radio range."))
-            if st.signed:
+            if st.signed and self.signing is None:
                 out.append(Finding("info", "SIGNED", mid,
                                    f"{label}: {st.signed} frames are signed. Signatures are not verified here; "
                                    "a receiver without the key drops them if it requires signing."))
@@ -718,6 +724,8 @@ class Inspector:
                     f"them ({n} frames). Defined in {file}: add <include>{file}</include> to decode them.")
             out.append(Finding("drop", "NOT_INCLUDED", sts[0].msgid if len(sts) == 1 else None, text,
                                [s.msgid for s in sts]))
+        if self.signing is not None:
+            out.extend(self._signing_findings())
         for key, lost in sorted(self.lost.items()):
             got = self.received[key]
             if lost and got:
@@ -736,6 +744,43 @@ class Inspector:
                 text += (f' They are mostly text ("{shown}"): something else, such as a boot console or '
                          "debug output, shares this port.")
             out.append(Finding("info", "NOISE", None, text))
+        return out
+
+    def _name(self, mid: int) -> str:
+        st = self.stats.get(mid)
+        return f"{st.name} ({mid})" if st and st.name else f"ID {mid}"
+
+    def _signing_findings(self) -> list[Finding]:
+        out: list[Finding] = []
+        sig = self.signing.summary()
+        for s in sig["streams"]:
+            who = f"System {s['sysid']} component {s['compid']}, link {s['link_id']}"
+            if s["bad_signature"]:
+                out.append(Finding("drop", "SIGNATURE_BAD", None,
+                                   f"{who}: {s['bad_signature']} of {s['frames']} signed frames have a signature "
+                                   "that does not match your key, so a receiver with this key drops them. "
+                                   "The sender uses a different key (or the frames were changed in transit).",
+                                   s["msgids"]))
+            if s["replayed"]:
+                out.append(Finding("drop", "SIGNATURE_REPLAY", None,
+                                   f"{who}: {s['replayed']} frames carry a signing timestamp that is not later than "
+                                   "the previous one on this link, so a receiver rejects them as replays. "
+                                   "Check that the sender's clock (or its stored timestamp) only moves forward.",
+                                   s["msgids"]))
+            if s["valid"]:
+                span = ""
+                if s["first_time"] is not None:
+                    span = time.strftime(" (signed %Y-%m-%d %H:%M:%S UTC)", time.gmtime(s["last_time"]))
+                out.append(Finding("info", "SIGNATURE_OK", None,
+                                   f"{who}: {s['valid']} frames are correctly signed with your key{span}.",
+                                   s["msgids"]))
+        if sig["unsigned"]:
+            ids = ", ".join(self._name(m) for m in list(sig["unsigned_ids"])[:6])
+            more = "" if len(sig["unsigned_ids"]) <= 6 else f" and {len(sig['unsigned_ids']) - 6} more"
+            out.append(Finding("warn", "UNSIGNED", None,
+                               f"{sig['unsigned']} MAVLink 2 frames are not signed ({ids}{more}). A receiver that "
+                               "requires signing drops them. (ArduPilot still accepts unsigned RADIO and RADIO_STATUS, "
+                               "and everything on its first port, which is USB on ChibiOS boards.)", list(sig["unsigned_ids"])))
         return out
 
     def summary(self) -> dict:
@@ -771,6 +816,7 @@ class Inspector:
             "duration_s": round(d, 3) if d is not None else None,
             "messages": rows,
             "findings": [f.to_dict() for f in self.findings()],
+            **({"signing": self.signing.summary()} if self.signing is not None else {}),
         }
 
 

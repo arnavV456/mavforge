@@ -43,6 +43,7 @@
       <button role="tab" data-tab="docs">Docs</button>
       <button role="tab" data-tab="diff">Diff</button>
       <button role="tab" data-tab="merge">Merge</button>
+      <button role="tab" data-tab="budget">Budget</button>
       <button role="tab" data-tab="gen">Generate</button>
     </div>
     <div class="tab-body" id="tab-problems"><ul id="problems" class="problems"></ul></div>
@@ -85,6 +86,23 @@
       <ul id="merge-list" class="plain"></ul>
       <div class="row"><button id="merge-run" class="small">Merge</button></div>
       <div id="merge-out"></div>
+    </div>
+    <div class="tab-body" id="tab-budget" hidden>
+      <p class="muted">Will your messages fit on the link at the rates you plan? Names can be your messages or any upstream message (ATTITUDE, GPS_RAW_INT, …). Frame sizes are worst case (full payload).</p>
+      <div class="row wrap">
+        <label class="inline">Link <select id="bud-baud">
+          <option value="9600">9600 baud</option><option value="19200">19200 baud</option>
+          <option value="57600" selected>57600 baud</option><option value="115200">115200 baud</option>
+          <option value="921600">921600 baud</option><option value="bps">bytes/s…</option></select></label>
+        <label class="inline" id="bud-bps-wrap" hidden>B/s <input id="bud-bps" type="number" min="1" value="1000" class="narrow"></label>
+        <label class="inline" title="Fraction of the link rate left after the radio's own framing and error correction">Efficiency <input id="bud-eff" type="number" min="0.05" max="1" step="0.05" value="1" class="narrow"></label>
+        <label class="inline" title="Fraction of the link kept free for parameters, missions and retries">Headroom <input id="bud-head" type="number" min="0" max="0.9" step="0.05" value="0.2" class="narrow"></label>
+        <label class="inline"><input id="bud-signed" type="checkbox"> Signed</label>
+      </div>
+      <table class="fields"><thead><tr><th>Message</th><th>Rate (Hz)</th><th></th></tr></thead><tbody id="bud-rows"></tbody></table>
+      <div class="row"><button id="bud-add" class="small ghost">+ Stream</button><button id="bud-run" class="small">Check</button></div>
+      <div id="bud-error" class="error-box" hidden></div>
+      <div id="bud-out"></div>
     </div>
     <div class="tab-body" id="tab-gen" hidden>
       <h3>Languages (mavgen)</h3>

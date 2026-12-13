@@ -300,14 +300,76 @@ function toggleExt(m, fi) {
   changed({ editor: true });
 }
 
+/* ---------- MAV_CMD designer ---------- */
+
+const CMD_FLAGS = [
+  ["hasLocation", "Has a location (params 5, 6, 7)"],
+  ["isDestination", "Is a destination"],
+  ["mission", "Usable in a mission"],
+  ["command", "Usable as a command"],
+];
+const PARAM_KEYS = [["label", "Label"], ["units", "Units"], ["enum", "Enum"], ["minValue", "Min"],
+  ["maxValue", "Max"], ["default", "Default"], ["description", "Description"]];
+
+function commandDesigner(en, ei, i) {
+  en.params = en.params || [];
+  en.extra = en.extra || {};
+  const param = (idx) => en.params.find((p) => String(p.index) === String(idx));
+  const setParam = (idx, key, value) => {
+    let p = param(idx);
+    if (!p) { p = { index: String(idx), description: "" }; en.params.push(p); }
+    if (value === "" && key !== "description") delete p[key]; else p[key] = value;
+    const used = Object.entries(p).some(([k, v]) => k !== "index" && v !== "");
+    if (!used) en.params.splice(en.params.indexOf(p), 1);
+    en.params.sort((a, b) => parseInt(a.index, 10) - parseInt(b.index, 10));
+    changed();
+  };
+  const rows = [1, 2, 3, 4, 5, 6, 7].map((idx) => h("tr", {},
+    h("td", { class: "mono muted" }, `param${idx}`),
+    ...PARAM_KEYS.map(([k, label]) => h("td", {}, h("input", {
+      value: param(idx)?.[k] ?? "", "aria-label": `param${idx} ${label}`,
+      class: ["units", "enum", "label"].includes(k) ? "mono" : "", list: k === "units" ? "dl-units" : k === "enum" ? "dl-enums" : null,
+      oninput: (ev) => setParam(idx, k, ev.target.value),
+    })))));
+  const out = h("pre", { class: "code small-code", hidden: true });
+  const err = h("div", { class: "error-box", hidden: true });
+  return h("tr", { class: "cmd-designer" }, h("td", { colspan: 4 },
+    h("div", { class: "cmd-flags" }, ...CMD_FLAGS.map(([k, label]) => h("label", {},
+      h("input", { type: "checkbox", checked: en.extra[k] === "true", onchange: (ev) => {
+        if (ev.target.checked) en.extra[k] = "true"; else delete en.extra[k];
+        changed();
+      } }), label))),
+    h("table", { class: "fields params" },
+      h("colgroup", {}, h("col", { style: "width:3.6rem" }), ...PARAM_KEYS.map(([k]) => h("col", { style: k === "description" ? "width:26%" : k === "label" ? "width:15%" : "" }))),
+      h("thead", {}, h("tr", {}, h("th", {}, ""), ...PARAM_KEYS.map(([, label]) => h("th", {}, label)))),
+      h("tbody", {}, rows)),
+    h("div", { class: "row" },
+      h("button", { class: "small ghost", onclick: async () => {
+        err.hidden = true;
+        try {
+          const r = await api("/api/command", { dialect: state.project, command: en.name, params: {} });
+          out.textContent = `${r.message} ${r.command} (${r.value}), parameters at their defaults:\n${r.hex}`;
+          out.hidden = false;
+        } catch (e) { err.textContent = e.message; err.hidden = false; out.hidden = true; }
+      } }, "Encode as COMMAND_LONG"),
+      h("span", { class: "muted" }, "Leave a parameter empty if the command does not use it.")),
+    err, out));
+}
+
 function enumEditor(e, ei) {
-  const rows = e.entries.map((en, i) => h("tr", { "data-path": `enums[${ei}].entries[${i}]` },
+  const isCmd = e.name === "MAV_CMD";
+  state.cmdOpen = state.cmdOpen || new Set();
+  const rows = e.entries.flatMap((en, i) => [h("tr", { "data-path": `enums[${ei}].entries[${i}]` },
     h("td", {}, h("input", { type: "number", min: 0, value: en.value ?? "", placeholder: "auto",
       oninput: (ev) => { en.value = ev.target.value === "" ? null : parseInt(ev.target.value, 10); changed(); } })),
     h("td", {}, h("input", { class: "mono", value: en.name, spellcheck: "false",
       oninput: (ev) => { en.name = ev.target.value.toUpperCase(); ev.target.value = en.name; changed(); } })),
     h("td", {}, h("input", { value: en.description || "", oninput: (ev) => { en.description = ev.target.value; changed(); } })),
-    h("td", {}, h("button", { class: "icon danger", onclick: () => { e.entries.splice(i, 1); changed({ editor: true }); } }, "✕"))));
+    h("td", {}, isCmd ? h("button", { class: "icon", title: "Parameters", "aria-expanded": String(state.cmdOpen.has(`${ei}:${i}`)),
+      onclick: () => { const k = `${ei}:${i}`; state.cmdOpen.has(k) ? state.cmdOpen.delete(k) : state.cmdOpen.add(k); renderEditor(); } },
+    state.cmdOpen.has(`${ei}:${i}`) ? "▾" : "▸") : null,
+    h("button", { class: "icon danger", onclick: () => { e.entries.splice(i, 1); changed({ editor: true }); } }, "✕"))),
+  isCmd && state.cmdOpen.has(`${ei}:${i}`) ? commandDesigner(en, ei, i) : null]);
   return [
     h("div", { class: "card" },
       h("div", { class: "grid2" },
@@ -327,9 +389,10 @@ function enumEditor(e, ei) {
       } }, "Delete enum"))),
     h("div", { class: "card" }, h("h3", {}, "Entries"),
       h("table", { class: "fields" },
-        h("colgroup", {}, ...["90px", "40%", "auto", "40px"].map((w) => h("col", { style: `width:${w}` }))),
+        h("colgroup", {}, ...["90px", "40%", "auto", isCmd ? "72px" : "40px"].map((w) => h("col", { style: `width:${w}` }))),
       h("thead", {}, h("tr", {}, ...["Value", "Name", "Description", ""].map((t) => h("th", {}, t)))),
         h("tbody", {}, rows)),
+      isCmd ? h("p", { class: "muted" }, "Commands: open ▸ on an entry to define its parameters (param1 to param7) and flags.") : null,
       h("div", { class: "row" }, h("button", { class: "small", onclick: () => {
         const vals = e.entries.map((x) => x.value ?? 0);
         const max = vals.length ? Math.max(...vals) : -1;
@@ -429,6 +492,58 @@ function highlightXml(xml) {
   const esc = xml.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   return esc.replace(/(&lt;\/?)([\w:-]+)((?:\s+[\w:-]+="[^"]*")*)(\s*\/?&gt;)/g, (_, open, tag, attrs, close) =>
     `${open}<span class="xml-tag">${tag}</span>${attrs.replace(/([\w:-]+)=("[^"]*")/g, '<span class="xml-attr">$1</span>=<span class="xml-val">$2</span>')}${close}`);
+}
+
+/* ---------- link budget ---------- */
+
+function budgetRows() {
+  if (!state.budget) {
+    state.budget = [...state.project.messages.slice(0, 3).map((m) => ({ message: m.name, rate_hz: 5 })),
+      { message: "ATTITUDE", rate_hz: 10 }, { message: "GLOBAL_POSITION_INT", rate_hz: 5 }, { message: "HEARTBEAT", rate_hz: 1 }];
+  }
+  return state.budget;
+}
+
+function renderBudget() {
+  let dl = $("#dl-messages");
+  if (!dl) { dl = h("datalist", { id: "dl-messages" }); document.body.append(dl); }
+  dl.replaceChildren(...state.project.messages.map((m) => h("option", { value: m.name })));
+  const rows = budgetRows();
+  $("#bud-rows").replaceChildren(...rows.map((r, i) => h("tr", {},
+    h("td", {}, h("input", { class: "mono", value: r.message, list: "dl-messages", "aria-label": "message",
+      oninput: (ev) => { r.message = ev.target.value.toUpperCase(); ev.target.value = r.message; } })),
+    h("td", {}, h("input", { type: "number", min: 0, step: "any", value: r.rate_hz, class: "narrow", "aria-label": "rate in Hz",
+      oninput: (ev) => { r.rate_hz = ev.target.value; } })),
+    h("td", {}, h("button", { class: "icon danger", onclick: () => { rows.splice(i, 1); renderBudget(); } }, "✕")))));
+}
+
+async function runBudget() {
+  const err = $("#bud-error"); err.hidden = true;
+  const baud = $("#bud-baud").value;
+  const body = { dialect: state.project, rates: budgetRows().filter((r) => r.message),
+    efficiency: $("#bud-eff").value, headroom: $("#bud-head").value, signed: $("#bud-signed").checked };
+  if (baud === "bps") body.bytes_per_sec = $("#bud-bps").value; else body.baud = baud;
+  let r;
+  try { r = await api("/api/budget", body); } catch (e) {
+    err.textContent = e.message; err.hidden = false; $("#bud-out").replaceChildren(); return;
+  }
+  const pct = (100 * r.utilisation).toFixed(1);
+  const keep = Math.round(100 * (1 - r.headroom));
+  const verdict = r.verdict === "over"
+    ? h("p", { class: "error-text" }, `Does not fit: ${pct}% of the link. Scale every rate by ${r.scale_to_fit.toFixed(2)} (or cut the largest streams) to use ${keep}%.`)
+    : r.verdict === "tight"
+      ? h("p", { class: "warn-text" }, `Fits, but uses ${pct}% of the link: little room for parameters, missions or retries.`)
+      : h("p", { class: "ok-text" }, `Fits: ${pct}% of the link used.`);
+  $("#bud-out").replaceChildren(
+    h("p", { class: "muted" }, `${r.link}. Needed: ${r.total_bytes_per_s.toFixed(1)} of ${r.capacity_bytes_per_s.toFixed(0)} B/s.`),
+    verdict,
+    h("table", { class: "fields" },
+      h("thead", {}, h("tr", {}, ...["Message", "Hz", "Frame", "B/s", "Share", "Max Hz"].map((t) => h("th", {}, t)))),
+      h("tbody", {}, ...r.messages.map((m) => h("tr", {},
+        h("td", { class: "mono" }, m.name), h("td", {}, String(m.rate_hz)), h("td", {}, `${m.frame_bytes} B`),
+        h("td", {}, m.bytes_per_s.toFixed(1)), h("td", {}, `${(100 * m.share).toFixed(1)}%`),
+        h("td", {}, m.max_rate_hz > 0 ? m.max_rate_hz.toFixed(1) : "-"))))),
+    h("p", { class: "muted" }, `Max Hz: the fastest each message could go with the others unchanged, keeping ${Math.round(100 * r.headroom)}% headroom.`));
 }
 
 /* ---------- simulator ---------- */
@@ -648,6 +763,7 @@ function bind() {
     $$(".tab-body").forEach((x) => { x.hidden = x.id !== `tab-${b.dataset.tab}`; });
     if (b.dataset.tab === "docs") refreshDocs();
     if (b.dataset.tab === "sim") renderSimForm();
+    if (b.dataset.tab === "budget") renderBudget();
   });
   $("#copy-xml").addEventListener("click", () => navigator.clipboard.writeText($("#xml").textContent));
   $("#sim-message").addEventListener("change", renderSimForm);
@@ -676,6 +792,9 @@ function bind() {
   });
   $("#merge-run").addEventListener("click", runMerge);
   $("#gen-run").addEventListener("click", runGenerate);
+  $("#bud-add").addEventListener("click", () => { budgetRows().push({ message: "", rate_hz: 1 }); renderBudget(); });
+  $("#bud-run").addEventListener("click", runBudget);
+  $("#bud-baud").addEventListener("change", (e) => { $("#bud-bps-wrap").hidden = e.target.value !== "bps"; });
 }
 
 async function init() {

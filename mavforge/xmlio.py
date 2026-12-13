@@ -6,7 +6,7 @@ import os
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from .model import Dialect, Enum, EnumEntry, Field, Message
+from .model import ENTRY_ATTRS, Dialect, Enum, EnumEntry, Field, Message
 
 _FIELD_KNOWN = {"name", "type", "units", "enum", "display"}
 
@@ -67,8 +67,9 @@ def parse_dialect_string(xml_text: str, name: str = "custom", source: str | None
                 pd = dict(p.attrib)
                 pd["description"] = " ".join((p.text or "").split())
                 params.append(pd)
+            extra = {k: v for k, v in ent.attrib.items() if k in ENTRY_ATTRS}
             e.entries.append(EnumEntry(ent.get("name", ""), value,
-                                       _text(ent.find("description")), params))
+                                       _text(ent.find("description")), params, extra))
         d.enums.append(e)
 
     for msg_el in root.iterfind("messages/message"):
@@ -135,7 +136,9 @@ def to_xml(d: Dialect) -> str:
                 if ent.value is not None:
                     attrs["value"] = str(ent.value)
                 # ElementTree keeps insertion order; put value first like upstream.
-                en = ET.SubElement(ee, "entry", dict(sorted(attrs.items(), key=lambda kv: kv[0] != "value")))
+                attrs = dict(sorted(attrs.items(), key=lambda kv: kv[0] != "value"))
+                attrs.update({k: v for k, v in ent.extra.items() if k in ENTRY_ATTRS})
+                en = ET.SubElement(ee, "entry", attrs)
                 if ent.description:
                     _sub(en, "description", ent.description)
                 for p in ent.params:

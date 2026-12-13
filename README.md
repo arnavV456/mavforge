@@ -40,6 +40,9 @@ from one project file, with a web studio and a CLI.
 | QGroundControl kit: Fly View panel with live values and sparklines, per-message fact groups, `setup_qgc.sh` to build QGC with the dialect | ✓ | `qgc` |
 | Wireshark dissector: Lua plugin for the dialect, bound to your UDP/TCP ports | ✓ | `wireshark` |
 | Packet inspector: decode a live link (UDP, TCP, serial) or a `.tlog` with your dialect and explain every dropped message: the sender's CRC_EXTRA and the git commit it matches, missing includes, unknown IDs, signing, damage, loss | | `inspect` |
+| MAVLink 2 signing: make a key (random, or from a passphrase as MAVProxy does), the SETUP_SIGNING frame that gives it to a vehicle, sign and verify frames, and check every signature and timestamp on a link or log | | `signing`, `inspect --key` |
+| Command designer: parameters (label, units, enum, range, default) and flags for custom `MAV_CMD`s, checked as you type; encode any command as `COMMAND_LONG` or `COMMAND_INT` | ✓ | `command` |
+| Link budget: will your planned message rates fit on a 57600-baud radio? Worst-case bytes per second per message, or the real figures measured from a `.tlog` | ✓ | `budget` |
 | Project bundle: everything above plus README, pymavlink example and a GitHub Actions check | ✓ | `bundle` |
 
 **Try it in your browser: https://arnavv456.github.io/mavforge/studio/** (nothing to install;
@@ -64,6 +67,9 @@ mavforge validate examples/drone_health.xml -v       # exit 1 on errors (CI-frie
 mavforge info examples/drone_health.xml              # CRC_EXTRA and wire layout
 mavforge simulate examples/drone_health.xml DRONE_HEALTH --sample --set cpu_load=77 -v
 mavforge decode examples/drone_health.xml "FD 1F 00 ..."
+mavforge command my_dialect.xml MY_SET_GAIN -p gain=6.5 -v      # COMMAND_LONG frame for a custom MAV_CMD
+mavforge budget examples/drone_health.xml --baud 57600 --rate DRONE_HEALTH=5 --rate ATTITUDE=10
+mavforge signing key --passphrase "..."              # then: signing setup, inspect --key
 mavforge generate examples/drone_health.xml --lang C --lang Python -o generated
 mavforge diff old.xml new.xml                        # exit 1 if breaking
 mavforge check definitions/ --against origin/main    # CI: validate + compatibility, file:line output
@@ -246,12 +252,117 @@ What it works out:
   frames with the wrong length, payloads longer than your definition (the sender has
   extension fields you lack), and anything on the port that is not MAVLink. Text is
   shown as text, which catches a boot console sharing the port.
+- **Signing.** With `--key` (or `--passphrase`), every signature and timestamp is
+  checked; see [Signing](#signing-check-keys-and-signatures).
 
 For hardware-in-the-loop CI, `--expect MESSAGE` exits 1 unless that message arrives
 and decodes, and `--strict` exits 1 if anything would be dropped. `--json` prints
 the full report. Rates use the log's timestamps, so a `.tlog` reports the rates the
 vehicle sent, not how fast the file was read. ArduPilot DataFlash logs (`.bin`) are
 not MAVLink, and the inspector says so.
+
+## Signing: check keys and signatures
+
+MAVLink 2 signing adds a 13-byte block to each frame: a link ID, a timestamp, and
+the first 6 bytes of a SHA-256 over the key and the frame. A receiver that requires
+signing drops unsigned frames, frames signed with another key, and frames whose
+timestamp does not move forward (replays), again without saying why.
+
+```bash
+mavforge signing key --passphrase "our fleet key"            # the same key MAVProxy's `signing setup` makes
+mavforge signing setup --passphrase "our fleet key" --target-system 1   # SETUP_SIGNING frame (hex); send it over USB
+mavforge inspect my_dialect.xml flight.tlog --passphrase "our fleet key"
+mavforge simulate my_dialect.xml MY_MESSAGE --sample --key 9f86d0...   # a signed frame
+```
+
+With a key, `inspect` checks every signed frame the way a receiver does, per
+(system, component, link) stream, and reports `SIGNATURE_BAD`, `SIGNATURE_REPLAY`
+and `UNSIGNED` frames. Against ArduCopter SITL, the SETUP_SIGNING frame from
+`signing setup` turns signing on, and `inspect` then verifies everything the vehicle
+sends (an opt-in test, `tests/test_signing_sitl.py`):
+
+```
+Findings
+  INFO System 1 component 1, link 0: 20 frames are correctly signed with your key (signed 2026-12-13
+       23:22:07 UTC).
+```
+
+and with the wrong key:
+
+```
+  DROP System 1 component 1, link 0: 20 of 20 signed frames have a signature that does not match your
+       key, so a receiver with this key drops them. The sender uses a different key (or the frames were
+       changed in transit).
+```
+
+The SETUP_SIGNING frame carries the key in clear text, so send it over a link you
+trust. ArduPilot ignores it while armed, and a key of all zeros with timestamp 0
+turns signing off.
+
+## Custom commands
+
+A custom `MAV_CMD` is an enum entry with up to seven parameters. In the studio, open
+▸ on an entry of a `MAV_CMD` enum to give each parameter a label, units, an enum, a
+range and a default, and to mark the command as having a location or being usable in
+missions. The validator checks command numbers (they must fit `COMMAND_LONG`'s
+16-bit field), parameter indices, ranges and defaults, units and enums.
+
+```bash
+mavforge command tests/fixtures/mf_test.xml --list
+mavforge command tests/fixtures/mf_test.xml MF_SET_GAIN -p gain=6.5 -p channel=2 -v
+```
+
+```
+ 43150  MAV_CMD_MF_SET_GAIN
+          param1: Gain dB
+          param2: Channel
+FD 20 00 00 00 FF BE 4C 00 00 00 00 D0 40 00 00 00 40 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 8E A8 01 01 B8 4A
+  COMMAND_LONG MAV_CMD_MF_SET_GAIN (43150) to 1/1
+  param1 = 6.5 dB  (Gain)
+  param2 = 2  (Channel)
+  ...
+```
+
+Parameters can be given by index (`3`, `param3`) or label; values are checked against
+the range, and a parameter with an enum takes the entry's name. `--int` sends
+`COMMAND_INT` (params 5 and 6 as integers, e.g. degrees x 10^7), and `--key` signs the
+frame. The ArduPilot, Mission Planner and MAVSDK kits already generate handlers and
+helpers for the dialect's commands.
+
+## Link budget
+
+Will the messages you plan to stream fit on the link? `budget` adds up the bytes per
+second each one needs (worst case: a full payload, 13 more bytes when signed) and
+compares the total with the link:
+
+```bash
+mavforge budget examples/drone_health.xml --baud 57600 --signed \
+  --rate DRONE_HEALTH=5 --rate ATTITUDE=10 --rate GLOBAL_POSITION_INT=5 \
+  --rate GPS_RAW_INT=2 --rate SYS_STATUS=1 --rate HEARTBEAT=1
+```
+
+```
+Link: 57600 baud serial (8N1, 5760 B/s)
+MAVLink 2, signed; worst-case frame sizes (full payload)
+
+  Message                             Rate   Frame       B/s  Share   Max rate
+  ATTITUDE                         10.00Hz     53B     530.0  39.7%     71.7Hz
+  DRONE_HEALTH                      5.00Hz     57B     285.0  21.3%     62.4Hz
+  GLOBAL_POSITION_INT               5.00Hz     53B     265.0  19.8%     66.7Hz
+  GPS_RAW_INT                       2.00Hz     77B     154.0  11.5%     44.5Hz
+  SYS_STATUS                        1.00Hz     68B      68.0   5.1%     49.1Hz
+  HEARTBEAT                         1.00Hz     34B      34.0   2.5%     97.2Hz
+
+Total 1336.0 B/s of 5760.0 B/s: 23.2% used
+Fits with 77% of the link to spare.
+```
+
+`--from-log flight.tlog` measures the real rates and frame sizes instead (MAVLink 2
+trims trailing zeros, so real frames are often shorter). A serial link carries 10
+bits per byte; radios add their own framing and error correction, which you can give
+as `--efficiency` if you know it for your radio. `--strict` exits 1 unless the plan
+fits with the headroom kept (20% by default), for use in CI. The studio's Budget tab
+does the same for the open project.
 
 ## How it is checked
 
@@ -328,6 +439,10 @@ mavforge/
   crc.py         X.25 (CRC-16/MCRF4XX) and CRC_EXTRA
   wire.py        field ordering and payload layout
   codec.py       v1/v2 frame encode/decode with a byte map
+  inspector.py   `inspect`: frame reader, CRC_EXTRA recovery, drop diagnosis, live links
+  signing.py     MAVLink 2 signing: keys, SETUP_SIGNING, sign / verify, per-stream checks
+  command.py     MAV_CMD lookup, parameter filling, COMMAND_LONG / COMMAND_INT encoding
+  budget.py      link budget: planned or measured bytes per second against link capacity
   registry.py    upstream and private definitions: download, include closure, ID index
   validate.py    rule engine (stable diagnostic codes)
   id_ranges.py   upstream ID allocations parsed from all.xml comments
@@ -371,8 +486,6 @@ python -m http.server -d _site 8080
 
 ## Roadmap
 
-- MAVLink 2 signing assistant and link-budget planner
-- MAV_CMD designer
 - Self-hosted dialect registry and ID ledger
 
 ## Support

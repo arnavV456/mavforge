@@ -17,6 +17,11 @@ MAX_FIELDS = 64
 # Projects arrive as JSON from the studio (or anyone calling the API), so every
 # value is type-checked here: bad input becomes a ValueError, not a crash later.
 INCLUDE_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*\.xml$")
+# XML attribute names this model writes back out (field, param and entry attributes).
+ATTR_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_.-]*$")
+# Attributes the MAVLink schema allows on an enum <entry> besides name and value.
+ENTRY_ATTRS = ("hasLocation", "isDestination", "hasAltitudeOnly", "missionOnly", "mission", "fence",
+               "rally", "command")
 
 
 def _str(v: Any, what: str, default: str = "") -> str:
@@ -82,6 +87,15 @@ def _str_map(v: Any, what: str) -> dict[str, str]:
     return {str(k): _str(x, what) for k, x in _dict(v or {}, what).items()}
 
 
+def _attr_map(v: Any, what: str, allowed: tuple[str, ...] | None = None) -> dict[str, str]:
+    """A map written back as XML attributes: the keys must be attribute names."""
+    out = _str_map(v, what)
+    for k in out:
+        if not ATTR_NAME_RE.match(k) or (allowed is not None and k not in allowed):
+            raise ValueError(f"{what}: '{k}' is not an allowed attribute name")
+    return out
+
+
 @dataclass
 class Field:
     name: str
@@ -112,7 +126,7 @@ class Field:
             enum=_opt_str(d.get("enum"), "enum"),
             display=_opt_str(d.get("display"), "display"),
             extension=_flag(d.get("extension"), "extension"),
-            extra=_str_map(d.get("extra"), "field attribute"),
+            extra=_attr_map(d.get("extra"), "field attribute"),
         )
 
 
@@ -164,7 +178,7 @@ class Message:
             name=_str(d.get("name"), "message name"),
             description=_str(d.get("description"), "message description"),
             fields=fields,
-            deprecated=_str_map(dep, "deprecated") if dep else None,
+            deprecated=_attr_map(dep, "deprecated") if dep else None,
             wip=_flag(d.get("wip"), "wip"),
         )
 
@@ -176,6 +190,8 @@ class EnumEntry:
     description: str = ""
     # <param> children (used by MAV_CMD entries): attribute dict + "description".
     params: list[dict[str, str]] = field(default_factory=list)
+    # Other <entry> attributes (hasLocation, isDestination, mission, command, ...).
+    extra: dict[str, str] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -193,7 +209,7 @@ class Enum:
         out, nxt = [], 0
         for e in self.entries:
             v = e.value if e.value is not None else nxt
-            out.append(EnumEntry(e.name, v, e.description, e.params))
+            out.append(EnumEntry(e.name, v, e.description, e.params, e.extra))
             nxt = v + 1
         return out
 
@@ -215,7 +231,8 @@ class Enum:
                 _str(e.get("name"), "entry name"),
                 _opt_int(e.get("value"), "entry value"),
                 _str(e.get("description"), "entry description"),
-                [_str_map(p, "param") for p in _list(e.get("params"), "params")],
+                [_attr_map(p, "param") for p in _list(e.get("params"), "params")],
+                _attr_map(e.get("extra"), "entry attribute", ENTRY_ATTRS),
             ))
         return cls(_str(d.get("name"), "enum name"), _str(d.get("description"), "enum description"),
                    _flag(d.get("bitmask"), "bitmask"), entries)
