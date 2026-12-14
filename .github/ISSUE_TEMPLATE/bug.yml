@@ -12,7 +12,7 @@ body:
     attributes:
       label: MAVForge version
       description: Output of `mavforge --version`, or "studio (browser)".
-      placeholder: "0.3.0"
+      placeholder: "0.4.0"
     validations:
       required: true
   - type: dropdown
