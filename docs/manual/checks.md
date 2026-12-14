@@ -158,7 +158,8 @@ frames), **WARN** or **INFO**. See [Inspect a link or log](inspect.html).
 | `SIGNATURE_REPLAY` | drop | A signing timestamp that does not increase on its stream. Needs `--key`. |
 | `TRIMMED_AFTER_CRC` | warn | Frames whose checksum is valid only with the payload's trailing zero bytes put back: something re-serialised them after the checksum was computed. The data is intact and decodes. In a .tlog this is usually QGroundControl's logger (frames from senders that do not trim, such as a SiK radio's RADIO_STATUS); on a live link, a router or forwarder. Not a link fault. |
 | `CORRUPTED` | warn | Damaged frames: no CRC_EXTRA makes the checksum valid. Check baud rate, wiring and radio range. |
-| `SEQUENCE_GAPS` | warn | Sequence numbers show frames lost on the link (or not captured). |
+| `SEQUENCE_GAPS` | warn | Sequence numbers show frames lost on the link (or not captured). Not counted for ground stations (a HEARTBEAT with MAV_TYPE_GCS): their own messages, such as QGroundControl's in its .tlogs, skip sequence numbers for reasons unrelated to the link. |
+| `SEQUENCE_INTERLEAVED` | info | A sender's sequence number keeps stepping backwards, so its frames carry more than one counter and loss cannot be counted from them. Either one program uses several counters, or two devices share a system and component ID. |
 | `LONGER_PAYLOAD` | warn | The sender has extension fields your definition lacks; their values are ignored. |
 | `UNSIGNED` | warn | MAVLink 2 frames without a signature, when you gave a key. |
 | `V1_NO_EXTENSIONS` | info | The message arrives as MAVLink 1, so its extension fields read as zero. |

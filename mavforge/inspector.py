@@ -41,6 +41,7 @@ from .xmlio import DialectParseError, parse_dialect_string
 
 SIGNATURE_LEN = 13
 INCOMPAT_SIGNED = 0x01
+MAV_TYPE_GCS = 6  # HEARTBEAT.type of a ground station
 # Timestamps in a tlog are microseconds since 1970; anything outside these years is not a timestamp.
 _TS_MIN = 946684800 * 10**6  # 2000-01-01
 _TS_MAX = 4102444800 * 10**6  # 2100-01-01
@@ -505,6 +506,8 @@ class Inspector:
         self.total = 0
         self.seq: dict[tuple[int, int], int] = {}
         self.lost: Counter = Counter()
+        self.backward: Counter = Counter()  # sequence steps backwards, per sender
+        self.ground_stations: set = set()  # senders whose HEARTBEAT says MAV_TYPE_GCS
         self.received: Counter = Counter()
         self.first_t: float | None = None
         self.last_t: float | None = None
@@ -547,10 +550,14 @@ class Inspector:
 
         # Sequence numbers are per sender, across all its messages.
         key = (fr.sysid, fr.compid)
+        if fr.msgid == 0 and len(fr.payload) > 4 and fr.payload[4] == MAV_TYPE_GCS:
+            self.ground_stations.add(key)
         if key in self.seq:
             gap = (fr.seq - self.seq[key] - 1) & 0xFF
             if gap < 128:  # a larger "gap" is a reordering or a restart, not loss
                 self.lost[key] += gap
+            else:
+                self.backward[key] += 1
         self.seq[key] = fr.seq
         self.received[key] += 1
 
@@ -780,6 +787,21 @@ class Inspector:
             out.extend(self._signing_findings())
         for key, lost in sorted(self.lost.items()):
             got = self.received[key]
+            back = self.backward[key]
+            if key in self.ground_stations:
+                # A ground station's own messages (in a .tlog, what it sent) skip and interleave
+                # sequence numbers for reasons that have nothing to do with the link.
+                continue
+            if back >= 20 and back >= 0.001 * got:
+                # One counter only steps back on a restart or a reordering. Frequent backward
+                # steps mean several counters are interleaved, so the gaps are not loss.
+                out.append(Finding("info", "SEQUENCE_INTERLEAVED", None,
+                                   f"System {key[0]} component {key[1]}: the sequence number steps backwards "
+                                   f"{back} times in {got} frames, so these frames carry more than one sequence "
+                                   "counter and lost frames cannot be counted from them. Either one program "
+                                   "numbers its messages with several counters, or more than one device "
+                                   "uses this system and component ID."))
+                continue
             if lost and got:
                 pct = 100 * lost / (lost + got)
                 if pct >= 0.5:

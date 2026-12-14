@@ -311,6 +311,42 @@ def test_trimmed_frames_of_a_message_outside_your_includes(tmp_path, registry):
     assert not finding(rep, "CORRUPTED") and not finding(rep, "UNKNOWN_ID")
 
 
+def interleaved(log, registry, d, sysid, compid, gcs):
+    hb = upstream(registry, "HEARTBEAT", "minimal.xml")
+    h = d.messages[0]
+    hv = dict(sample_values(hb), type=6 if gcs else 2)
+    for i in range(100):  # two counters, 160 apart
+        log.raw(encode(hb, hv, seq=(200 + i) & 0xFF, sysid=sysid, compid=compid).data)
+        log.raw(encode(h, sample_values(h), seq=(40 + i) & 0xFF, sysid=sysid, compid=compid).data)
+        log.add(h)  # the vehicle: one counter, nothing lost
+
+
+def test_interleaved_sequence_counters_are_not_loss(tmp_path, registry):
+    d = dialect()
+    log = Log()
+    interleaved(log, registry, d, 7, 1, gcs=False)
+    frames, _, _ = read_file(log.write(tmp_path / "q.tlog"), {})
+    ins = Inspector(d, registry)
+    ins.add_all(frames)
+    rep = ins.summary()
+    assert not finding(rep, "SEQUENCE_GAPS")
+    (f,) = finding(rep, "SEQUENCE_INTERLEAVED")
+    assert f["severity"] == "info" and "System 7 component 1" in f["message"]
+
+
+def test_a_ground_stations_own_sequence_is_not_loss(tmp_path, registry):
+    # QGroundControl's own messages in its .tlogs skip and interleave sequence numbers;
+    # they say nothing about the link, so no finding at all.
+    d = dialect()
+    log = Log()
+    interleaved(log, registry, d, 255, 190, gcs=True)
+    frames, _, _ = read_file(log.write(tmp_path / "g.tlog"), {})
+    ins = Inspector(d, registry)
+    ins.add_all(frames)
+    rep = ins.summary()
+    assert not finding(rep, "SEQUENCE_GAPS") and not finding(rep, "SEQUENCE_INTERLEAVED")
+
+
 def test_missing_include_is_named(tmp_path, registry):
     d = dialect()
     meminfo = upstream(registry, "MEMINFO", "ardupilotmega.xml")

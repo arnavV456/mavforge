@@ -23,6 +23,12 @@
   `CRC_MISMATCH` with a made-up CRC_EXTRA. They are now `TRIMMED_AFTER_CRC`: the data is
   intact and decodes, and the finding names the logger instead of the link. On one real
   30-minute flight log this accounts for all 1,390 rejected RADIO_STATUS frames.
+- `mavforge inspect` no longer reports sequence "loss" for a ground station's own messages
+  (86% on a real flight log, from QGroundControl's messages in its .tlog): they skip and
+  interleave sequence numbers for reasons unrelated to the link, so senders whose HEARTBEAT
+  says MAV_TYPE_GCS are left out of the loss count. For other senders whose sequence keeps
+  stepping backwards it reports `SEQUENCE_INTERLEAVED` (info) instead of loss: several
+  counters, or two devices sharing a system and component ID.
 
 ## 0.4.0 (2026-12-14)
 
