@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.1 (2026-12-15)
 
 **New**
 - Pin the upstream definitions. `mavforge fetch-definitions --ref` takes a branch, tag or
