@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 (2026-12-15)
 
 **New**
 - `mavforge doctor`: no heartbeat from the flight controller? It checks a companion
