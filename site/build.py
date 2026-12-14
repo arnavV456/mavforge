@@ -75,6 +75,7 @@ ARTICLE = """<!doctype html>
   <a class="brand" href="../"><span class="logo" aria-hidden="true">&#9670;</span> MAVForge</a>
   <nav>
     <a href="../#features">Features</a>
+    <a href="../docs/">Docs</a>
     <a href="ardupilot-mission-planner.html">Tutorial</a>
     <a href="../services.html">Services</a>
     <a href="https://github.com/arnavV456/mavforge">GitHub</a>
@@ -107,10 +108,194 @@ def tutorials(out: Path) -> None:
         text = md.read_text()
         title = text.splitlines()[0].lstrip("# ").strip()
         first_para = next((p for p in text.split("\n\n")[1:] if p and not p.startswith(("#", "```", "|", ">", "-", "*"))), "")
-        body = markdown.markdown(text, extensions=["fenced_code", "tables"], output_format="html5")
+        body = markdown.markdown(text, extensions=["fenced_code", "tables", "toc"], output_format="html5")
         (dest / (md.stem + ".html")).write_text(ARTICLE.format(
             title=html.escape(title), description=html.escape(" ".join(first_para.split()).split(". ")[0].rstrip(".") + ".", quote=True),
             body=body, source=md.relative_to(ROOT).as_posix()))
+
+
+# --------------------------------------------------------------------------
+# Documentation (docs/manual/*.md -> <out>/docs/*.html)
+
+DOCS_NAV = [
+    ("Start", [("index", "Overview"), ("install", "Install"), ("first-dialect", "Your first dialect"),
+               ("studio", "The studio")]),
+    ("Guides", [("validation", "Validation and advice"), ("compatibility", "Compatibility and CI"),
+                ("inspect", "Inspect a link or log"), ("signing", "Signing"), ("commands", "Custom commands"),
+                ("budget", "Link budget"), ("codegen", "Code, docs and bundles")]),
+    ("Integrations", [("ardupilot", "ArduPilot"), ("px4", "PX4"), ("missionplanner", "Mission Planner"),
+                      ("qgc", "QGroundControl"), ("mavsdk", "MAVSDK"), ("wireshark", "Wireshark")]),
+    ("Tutorials", [("../tutorials/ardupilot-mission-planner", "ArduPilot and Mission Planner"),
+                   ("../tutorials/signing-ardupilot", "Signing on ArduPilot")]),
+    ("Reference", [("cli", "Command line"), ("checks", "Check codes"), ("testing", "How it is tested")]),
+]
+
+DOC = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title} | MAVForge docs</title>
+<meta name="description" content="{description}">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1l7 7-7 7-7-7z' fill='%232f6fde'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="../"><span class="logo" aria-hidden="true">&#9670;</span> MAVForge</a>
+  <nav>
+    <a href="../#features">Features</a>
+    <a href="./" aria-current="page">Docs</a>
+    <a href="../services.html">Services</a>
+    <a href="https://github.com/arnavV456/mavforge">GitHub</a>
+    <a class="btn small" href="../studio/">Open studio</a>
+  </nav>
+</header>
+<div class="docs">
+<aside class="docs-side">
+  <input id="doc-search" type="search" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off">
+  <ol id="doc-results" hidden></ol>
+  <details class="docs-toc"><summary>Contents</summary>
+{sidebar}
+  </details>
+</aside>
+<main class="article docs-main">
+{body}
+<nav class="docs-pager">{pager}</nav>
+</main>
+</div>
+<footer>
+  <p>MAVForge {version} is open source under the Apache-2.0 license.
+    <a href="https://github.com/arnavV456/mavforge">Source</a> &middot;
+    <a href="https://github.com/arnavV456/mavforge/edit/main/{source}">Edit this page</a> &middot;
+    <a href="https://github.com/arnavV456/mavforge/issues/new/choose">Report a problem</a></p>
+</footer>
+<script src="search.js" defer></script>
+</body>
+</html>
+"""
+
+SEARCH_JS = r"""(() => {
+  // Contents: open beside the page on wide screens, folded above it on phones.
+  const toc = document.querySelector(".docs-toc");
+  if (toc && matchMedia("(min-width: 801px)").matches) toc.open = true;
+  const box = document.getElementById("doc-search"), out = document.getElementById("doc-results");
+  let index = null;
+  const load = () => index || (index = fetch("search-index.json").then((r) => r.json()));
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+  box.addEventListener("focus", load);
+  box.addEventListener("input", async () => {
+    const terms = box.value.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!terms.length) { out.hidden = true; return; }
+    const hits = [];
+    for (const s of await load()) {
+      const hay = (s.page + " " + s.title + " " + s.text).toLowerCase();
+      if (!terms.every((t) => hay.includes(t))) continue;
+      const score = terms.reduce((n, t) => n + (s.title.toLowerCase().includes(t) ? 3 : 0) + (s.page.toLowerCase().includes(t) ? 1 : 0), 0);
+      hits.push([score, s]);
+    }
+    hits.sort((a, b) => b[0] - a[0]);
+    out.replaceChildren();
+    out.hidden = false;
+    if (!hits.length) { out.innerHTML = "<li class='muted'>No matches.</li>"; return; }
+    out.innerHTML = hits.slice(0, 12).map(([, s]) =>
+      `<li><a href="${esc(s.url)}">${esc(s.title)}</a><span>${esc(s.page)}</span></li>`).join("");
+  });
+  box.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { const a = out.querySelector("a"); if (a) location.href = a.href; }
+    if (e.key === "Escape") { box.value = ""; out.hidden = true; }
+  });
+})();
+"""
+
+
+def cli_reference() -> str:
+    """Markdown for every `mavforge` command, from the CLI's own argparse definitions."""
+    import argparse
+    import os
+
+    from mavforge.cli import build_parser
+    os.environ["COLUMNS"] = "88"  # stable wrapping, whatever terminal builds the site
+    p = build_parser()
+    p.prog = "mavforge"
+    sub = next(a for a in p._actions if isinstance(a, argparse._SubParsersAction))
+    helps = {c.dest: c.help for c in sub._choices_actions}
+    L = ["# Command-line reference", "",
+         "Every `mavforge` command, generated from the program's own help text when this site was built. "
+         "Run `mavforge COMMAND --help` for the same on your machine.", "",
+         "| Command | What it does |", "|---|---|"]
+    L += [f"| [`{n}`](#{n}) | {helps.get(n, '')} |" for n in sub.choices]
+    for name, sp in sub.choices.items():
+        L += ["", f'<h2 id="{name}">{name}</h2>', "", helps.get(name, "") + ".", "", "```text",
+              sp.format_help().rstrip(), "```"]
+        inner = [a for a in sp._actions if isinstance(a, argparse._SubParsersAction)]
+        for a in inner:
+            for sname, ssp in a.choices.items():
+                L += ["", f'<h3 id="{name}-{sname}">{name} {sname}</h3>', "", "```text",
+                      ssp.format_help().rstrip(), "```"]
+    return "\n".join(L) + "\n"
+
+
+def _plain(html_text: str) -> str:
+    import html
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", " ", html_text)).split())
+
+
+def docs(out: Path) -> None:
+    """Render docs/manual/*.md (plus the generated CLI reference) to <out>/docs/."""
+    import html
+    import json
+
+    import markdown
+
+    from mavforge import __version__
+    src_dir = ROOT / "docs" / "manual"
+    dest = out / "docs"
+    dest.mkdir(parents=True, exist_ok=True)
+    pages = [(slug, title) for _, items in DOCS_NAV for slug, title in items]
+    own = [(s, t) for s, t in pages if not s.startswith("../")]
+    index = []
+    for i, (slug, title) in enumerate(own):
+        if slug == "cli":
+            text, source = cli_reference(), "mavforge/cli.py"
+        else:
+            md = src_dir / f"{slug}.md"
+            text, source = md.read_text(), md.relative_to(ROOT).as_posix()
+        page_title = text.splitlines()[0].lstrip("# ").strip()
+        first_para = next((p for p in text.split("\n\n")[1:]
+                           if p and not p.startswith(("#", "```", "|", ">", "-", "*", "<", "!"))), "")
+        body = markdown.markdown(text, extensions=["fenced_code", "tables", "toc"], output_format="html5")
+        side = []
+        for group, items in DOCS_NAV:
+            side.append(f"    <h4>{html.escape(group)}</h4>\n    <ul>")
+            for s, t in items:
+                cur = ' aria-current="page"' if s == slug else ""
+                side.append(f'      <li><a href="{s}.html"{cur}>{html.escape(t)}</a></li>')
+            side.append("    </ul>")
+        prev_ = own[i - 1] if i > 0 else None
+        next_ = own[i + 1] if i + 1 < len(own) else None
+        pager = "".join([
+            f'<a class="prev" href="{prev_[0]}.html">&larr; {html.escape(prev_[1])}</a>' if prev_ else "<span></span>",
+            f'<a class="next" href="{next_[0]}.html">{html.escape(next_[1])} &rarr;</a>' if next_ else "<span></span>",
+        ])
+        desc = " ".join(_plain(markdown.markdown(first_para)).split(". ")[0].split()).rstrip(".") + "."
+        (dest / f"{slug}.html").write_text(DOC.format(
+            title=html.escape(page_title), description=html.escape(desc, quote=True), sidebar="\n".join(side),
+            body=body, pager=pager, source=source, version=__version__))
+        # Search index: one entry per section (h1/h2), so results land on the right heading.
+        parts = re.split(r'(<h[12][^>]*>.*?</h[12]>)', body)
+        head, anchor = page_title, ""
+        for part in parts:
+            m = re.match(r'<h[12](?: id="([^"]*)")?[^>]*>(.*?)</h[12]>', part)
+            if m:
+                head, anchor = _plain(m.group(2)), m.group(1) or ""
+                continue
+            plain = _plain(part)
+            if plain:
+                index.append({"page": page_title, "title": head, "url": f"{slug}.html" + (f"#{anchor}" if anchor else ""),
+                              "text": plain[:4000]})
+    (dest / "search-index.json").write_text(json.dumps(index, separators=(",", ":")))
+    (dest / "search.js").write_text(SEARCH_JS)
 
 
 def main() -> None:
@@ -127,6 +312,9 @@ def main() -> None:
         shutil.copy(ROOT / "docs" / img, out / img)
     studio(out / "studio", Path(a.definitions), Path(a.pyodide))
     tutorials(out)
+    docs(out)
+    for img in ("qgc-panel.png",):
+        shutil.copy(ROOT / "docs" / img, out / img)
     (out / ".nojekyll").write_text("")
     print(f"site written to {out}")
 

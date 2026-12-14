@@ -5,6 +5,7 @@
 [![CI](https://github.com/arnavV456/mavforge/actions/workflows/ci.yml/badge.svg)](https://github.com/arnavV456/mavforge/actions/workflows/ci.yml)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 [![Try it in your browser](https://img.shields.io/badge/try%20it-in%20your%20browser-2ea44f)](https://arnavv456.github.io/mavforge/studio/)
+[![Docs](https://img.shields.io/badge/docs-arnavv456.github.io%2Fmavforge%2Fdocs-blue)](https://arnavv456.github.io/mavforge/docs/)
 
 **Design, validate, simulate and generate custom MAVLink messages: no hand-written XML.**
 
@@ -55,6 +56,9 @@ pip install "mavforge[web]"      # Python 3.10+  (from source: pip install -e ".
 mavforge fetch-definitions       # downloads upstream common.xml etc. (~1 s)
 mavforge serve                   # http://127.0.0.1:8000
 ```
+
+**Documentation: https://arnavv456.github.io/mavforge/docs/** (guides for every
+command, each integration kit, and a reference of every [check code](https://arnavv456.github.io/mavforge/docs/checks.html)).
 
 New to custom messages? Follow the tutorial:
 [a custom MAVLink message in ArduPilot and Mission Planner](https://arnavv456.github.io/mavforge/tutorials/ardupilot-mission-planner.html).

@@ -101,3 +101,28 @@ footer{max-width:1100px;margin:0 auto;padding:2rem 1.2rem 3rem;font-size:.92rem}
 .videos figcaption{font-size:.92rem;color:var(--muted);margin-top:.5rem}
 .video{position:relative;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#000;border:1px solid var(--line)}
 .video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+
+/* docs */
+.docs{display:grid;grid-template-columns:250px minmax(0,1fr);gap:2rem;max-width:1180px;margin:0 auto;padding:0 1.2rem}
+.docs-side{position:sticky;top:3.6rem;align-self:start;max-height:calc(100vh - 3.6rem);overflow:auto;padding:1.6rem 0 2rem;font-size:.93rem}
+.docs-side input{width:100%;padding:.5rem .7rem;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);font:inherit}
+.docs-side summary{display:none}
+.docs-side h4{margin:1.2rem 0 .35rem;font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.docs-side ul{list-style:none;margin:0;padding:0}
+.docs-side li a{display:block;padding:.2rem .6rem;border-radius:6px;text-decoration:none;color:var(--text)}
+.docs-side li a:hover{background:var(--accent-weak)}
+.docs-side li a[aria-current="page"]{background:var(--accent-weak);color:var(--accent);font-weight:600}
+#doc-results{list-style:none;margin:.5rem 0 0;padding:.3rem;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+#doc-results li{padding:.3rem .4rem}
+#doc-results li span{display:block;font-size:.8rem;color:var(--muted)}
+#doc-results a{text-decoration:none}
+.docs-main{max-width:none;margin:0;padding:2rem 0 3rem;min-width:0}
+.docs-main table code{white-space:nowrap}
+.docs-main h2[id],.docs-main h3[id]{scroll-margin-top:4.5rem}
+.docs-pager{display:flex;justify-content:space-between;gap:1rem;margin-top:3rem;padding-top:1.2rem;border-top:1px solid var(--line)}
+.docs-pager a{text-decoration:none}
+@media (max-width:800px){
+  .docs{grid-template-columns:1fr;gap:0}
+  .docs-side{position:static;max-height:none;padding:1rem 0 0}
+  .docs-side summary{display:list-item;cursor:pointer;margin-top:.8rem;color:var(--muted)}
+}

@@ -576,7 +576,8 @@ def cmd_serve(a):
     uvicorn.run("mavforge.server:app", host=a.host, port=a.port, log_level="warning")
 
 
-def main(argv: list[str] | None = None) -> None:
+def build_parser() -> argparse.ArgumentParser:
+    """The `mavforge` argument parser (also used to generate the CLI reference)."""
     p = argparse.ArgumentParser(prog="mavforge", description="Design, validate, simulate and generate custom MAVLink messages.")
     p.add_argument("--version", action="version", version=__version__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -788,8 +789,11 @@ def main(argv: list[str] | None = None) -> None:
     s = sub.add_parser("serve", help="run the web studio")
     s.add_argument("--host", default="127.0.0.1"); s.add_argument("--port", type=int, default=8000)
     s.set_defaults(fn=cmd_serve)
+    return p
 
-    a = p.parse_args(argv)
+
+def main(argv: list[str] | None = None) -> None:
+    a = build_parser().parse_args(argv)
     a.fn(a)
 
 
