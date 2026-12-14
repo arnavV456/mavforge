@@ -143,7 +143,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0}
-      - uses: arnavV456/mavforge@v0.5.0
+      - uses: arnavV456/mavforge@v0.5.1
         with:
           paths: message_definitions
           # definitions-ref: <commit>   # pin upstream MAVLink for repeatable results
