@@ -306,7 +306,7 @@ SITE_URL = "https://arnavv456.github.io/mavforge/"
 
 def sitemap(out: Path) -> None:
     """sitemap.xml listing every page, so search engines find the docs and tutorials."""
-    pages = sorted(p.relative_to(out).as_posix() for p in out.rglob("*.html") if "studio" not in p.parts)
+    pages = sorted(p.relative_to(out).as_posix() for p in out.rglob("*.html") if "studio" not in p.parts and not p.name.startswith("google"))
     urls = [SITE_URL + ("" if p == "index.html" else p[:-len("index.html")] if p.endswith("/index.html") else p)
             for p in pages]
     body = "".join(f"  <url><loc>{u}</loc></url>\n" for u in urls)
