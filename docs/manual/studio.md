@@ -29,6 +29,7 @@ XML to keep it anywhere else.
 | Tab | What it does |
 |---|---|
 | Problems | Live validation: every [check code](checks.html) with a hint, and the advisor's suggestions. Click a problem to jump to the field. |
+| Inspect log | Open a `.tlog` or raw capture and see every message decoded with the project's dialect, and why each dropped one is dropped. The same report as [`mavforge inspect`](inspect.html), without installing anything; the log is read on your computer, never uploaded. Up to 64 MB. |
 | XML | Live preview of the dialect file, with Copy. |
 | Simulator | Encode any message as a MAVLink 1 or 2 frame (system, component, sequence) with a colour-mapped byte view, or decode a hex frame. |
 | Docs | Markdown and HTML documentation for the dialect, ready to download. |

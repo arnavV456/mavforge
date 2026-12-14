@@ -134,3 +134,7 @@ table.fields.params td:first-child{font-size:.78rem}
 .ok-text{color:var(--ok);font-weight:600}
 #tab-budget table.fields{table-layout:auto}
 [hidden]{display:none!important}
+#tab-inspect table.fields{table-layout:auto;font-size:.8rem}
+#tab-inspect table.fields td{vertical-align:top}
+#tab-inspect table.fields td.mono{word-break:break-word}
+#tab-inspect td.nowrap{white-space:nowrap}

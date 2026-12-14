@@ -688,6 +688,51 @@ async function runMerge() {
   } catch (e) { out.replaceChildren(h("div", { class: "error-box" }, e.message)); }
 }
 
+/* ---------- inspect a log ---------- */
+
+const INS_LABELS = { ok: "ok", "crc-mismatch": "dropped: checksum (definition differs)",
+  "not-included": "dropped: not in your includes", unknown: "dropped: unknown ID",
+  corrupted: "damaged", trimmed: "dropped: trimmed after checksum" };
+
+function b64(buf) {
+  const bytes = new Uint8Array(buf);
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+async function runInspect(file) {
+  const err = $("#ins-error"); err.hidden = true;
+  $("#ins-name").textContent = `${file.name}: reading…`;
+  $("#ins-out").replaceChildren();
+  let r;
+  try {
+    r = await api("/api/inspect", { dialect: state.project, filename: file.name, log: b64(await file.arrayBuffer()) });
+  } catch (e) {
+    err.textContent = e.message; err.hidden = false; $("#ins-name").textContent = file.name; return;
+  }
+  state.inspectReport = r.report;
+  const dur = r.duration_s ? `, ${r.duration_s.toFixed(1)} s` : "";
+  $("#ins-name").textContent = `${file.name} (${r.kind}): ${r.frames} frames${dur}`;
+  const sev = { drop: "error", warn: "warning", info: "info" };
+  const dropped = r.messages.filter((m) => m.status !== "ok").length;
+  $("#ins-out").replaceChildren(
+    r.findings.length
+      ? h("ul", { class: "problems" }, ...r.findings.map((f) => h("li", { class: sev[f.severity] || "info" },
+        h("div", { class: "code" }, f.code), h("div", {}, f.message))))
+      : h("p", { class: "ok-text" }, "No problems: every frame decodes with this dialect."),
+    h("p", { class: "muted" }, `${r.messages.length} message types, ${dropped} with problems (listed first).`),
+    h("table", { class: "fields" },
+      h("thead", {}, h("tr", {}, ...["ID", "Message", "Frames", "Rate", "Status"].map((t) => h("th", {}, t)))),
+      h("tbody", {}, ...[...r.messages].sort((a, b) => (a.status === "ok") - (b.status === "ok")).map((m) => h("tr", {},
+        h("td", {}, String(m.msgid)), h("td", { class: "mono" }, m.name || "?"), h("td", {}, String(m.frames)),
+        h("td", { class: "nowrap" }, m.rate_hz != null ? `${m.rate_hz.toFixed(1)} Hz` : "-"),
+        h("td", { class: m.status === "ok" ? "" : m.status === "corrupted" ? "warn-text" : "error-text" },
+          m.source === "dialect" && m.status === "ok" ? "ok (yours)" : INS_LABELS[m.status] || m.status))))),
+    h("div", { class: "row" }, h("button", { class: "small ghost",
+      onclick: () => navigator.clipboard.writeText(state.inspectReport) }, "Copy report as text")));
+}
+
 async function runGenerate() {
   const box = $("#gen-error"); box.hidden = true;
   const languages = $$("#gen-langs input:checked").map((i) => i.value);
@@ -792,6 +837,8 @@ function bind() {
   });
   $("#merge-run").addEventListener("click", runMerge);
   $("#gen-run").addEventListener("click", runGenerate);
+  $("#ins-pick").addEventListener("click", () => $("#ins-file").click());
+  $("#ins-file").addEventListener("change", (e) => { if (e.target.files[0]) runInspect(e.target.files[0]); e.target.value = ""; });
   $("#bud-add").addEventListener("click", () => { budgetRows().push({ message: "", rate_hz: 1 }); renderBudget(); });
   $("#bud-run").addEventListener("click", runBudget);
   $("#bud-baud").addEventListener("change", (e) => { $("#bud-bps-wrap").hidden = e.target.value !== "bps"; });

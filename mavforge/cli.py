@@ -601,11 +601,51 @@ def cmd_serve(a):
     uvicorn.run("mavforge.server:app", host=a.host, port=a.port, log_level="warning")
 
 
+# Top-level help lists the commands by task, the link problems first.
+COMMAND_GROUPS: list[tuple[str, list[str]]] = [
+    ("Messages not arriving? Start here", ["doctor", "inspect"]),
+    ("Design and check a dialect", ["new", "validate", "check", "diff", "merge", "advise", "suggest-id",
+                                    "info", "command", "budget"]),
+    ("Frames and signing", ["simulate", "decode", "signing"]),
+    ("Generate code and integration kits", ["generate", "docs", "ardupilot", "px4", "mavsdk", "qgc",
+                                            "missionplanner", "wireshark", "bundle"]),
+    ("Setup and studio", ["fetch-definitions", "serve"]),
+]
+
+_EPILOG = """examples:
+  mavforge doctor                                 no heartbeat from the flight controller
+  mavforge inspect my_dialect.xml flight.tlog     some messages missing: why each was dropped
+  mavforge new my_dialect -o my_dialect.xml       start a dialect of your own
+
+Run `mavforge COMMAND --help` for a command's options.
+Docs: https://arnavv456.github.io/mavforge/docs/"""
+
+
+class _TopParser(argparse.ArgumentParser):
+    """Prints the commands grouped by COMMAND_GROUPS instead of one long list."""
+
+    def format_help(self) -> str:
+        sub = next(a for a in self._actions if isinstance(a, argparse._SubParsersAction))
+        helps = {c.dest: c.help for c in sub._choices_actions}
+        width = max(len(n) for n in helps) + 4
+        out = [self.format_usage().rstrip(), "", self.description or "", ""]
+        for title, names in COMMAND_GROUPS:
+            out.append(f"{title}:")
+            out += [f"  {n:<{width}}{helps[n]}" for n in names]
+            out.append("")
+        out += ["options:", "  -h, --help            show this help message and exit",
+                "  --version             show the version and exit", "", self.epilog or ""]
+        return "\n".join(out).rstrip() + "\n"
+
+
 def build_parser() -> argparse.ArgumentParser:
     """The `mavforge` argument parser (also used to generate the CLI reference)."""
-    p = argparse.ArgumentParser(prog="mavforge", description="Design, validate, simulate and generate custom MAVLink messages.")
+    p = _TopParser(prog="mavforge",
+                   description="Find out why MAVLink messages are dropped, and design, check and ship\n"
+                               "custom MAVLink messages.",
+                   epilog=_EPILOG)
     p.add_argument("--version", action="version", version=__version__)
-    sub = p.add_subparsers(dest="cmd", required=True)
+    sub = p.add_subparsers(dest="cmd", required=True, metavar="COMMAND", parser_class=argparse.ArgumentParser)
 
     s = sub.add_parser("fetch-definitions", help="download upstream MAVLink XML (common.xml, ...)")
     s.add_argument("--dest")

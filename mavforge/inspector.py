@@ -290,9 +290,12 @@ def read_tlog(data: bytes, known: dict[int, int]) -> tuple[list[RawFrame], int]:
 
 def _read(path: str | Path, known: dict[int, int]) -> tuple[list[RawFrame], int, bytes, str]:
     p = Path(path)
-    data = p.read_bytes()
+    return _parse(p.read_bytes(), known, str(p))
+
+
+def _parse(data: bytes, known: dict[int, int], label: str) -> tuple[list[RawFrame], int, bytes, str]:
     if not data:
-        raise InspectError(f"{p} is empty")
+        raise InspectError(f"{label} is empty")
     kind = detect_file_kind(data[:16])
     if kind == "tlog":
         frames, noise = read_tlog(data, known)
@@ -311,7 +314,17 @@ def read_file(path: str | Path, known: dict[int, int]) -> tuple[list[RawFrame], 
 def inspect_file(inspector: "Inspector", path: str | Path,
                  on_decoded: Callable[[dict], None] | None = None) -> str:
     """Feed a whole file to ``inspector``; returns its kind."""
-    frames, noise, sample, kind = _read(path, inspector.known_extras)
+    return _feed(inspector, *_read(path, inspector.known_extras), on_decoded)
+
+
+def inspect_bytes(inspector: "Inspector", data: bytes, label: str = "the log",
+                  on_decoded: Callable[[dict], None] | None = None) -> str:
+    """Feed a .tlog or raw capture held in memory (the studio's upload); returns its kind."""
+    return _feed(inspector, *_parse(data, inspector.known_extras, label), on_decoded)
+
+
+def _feed(inspector: "Inspector", frames: list[RawFrame], noise: int, sample: bytes, kind: str,
+          on_decoded: Callable[[dict], None] | None) -> str:
     inspector.noise += noise
     inspector.noise_sample = sample
     for fr in frames:

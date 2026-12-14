@@ -779,3 +779,49 @@ def test_fuzz_files(tmp_path_factory, registry, data):
     except InspectError:
         return
     ins.summary()
+
+
+# ---------------------------------------------------------------- studio upload (/api/inspect)
+
+def _api_inspect(registry, d, data, **extra):
+    import base64
+
+    from mavforge.api import dispatch
+    body = {"dialect": d.to_dict(), "log": base64.b64encode(data).decode(), "filename": "flight.tlog", **extra}
+    return dispatch(registry, "POST", "inspect", {}, body)
+
+
+def test_api_inspect_matches_the_cli_report(tmp_path, registry):
+    d = dialect()
+    log = Log()
+    for _ in range(10):
+        log.add(stale(d.messages[0]))
+        log.add(upstream(registry, "HEARTBEAT"))
+    rep = _api_inspect(registry, d, bytes(log.data))
+    json.dumps(rep)  # plain JSON, no default= needed
+    assert rep["kind"] == "tlog" and rep["frames"] == 20
+    assert row(rep, "MF_HEALTH")["status"] == "crc-mismatch"
+    assert finding(rep, "CRC_MISMATCH", 43100)
+    path = tmp_path / "f.tlog"
+    log.write(path)
+    ins = Inspector(d, registry)
+    inspect_file(ins, path)
+    assert rep["report"] == format_report(ins.summary(), "flight.tlog (tlog)")
+
+
+def test_api_inspect_rejects_bad_input(registry, monkeypatch):
+    from mavforge import api
+    d = dialect()
+    with pytest.raises(api.ApiError) as e:
+        api.dispatch(registry, "POST", "inspect", {}, {"dialect": d.to_dict(), "log": "not base64!"})
+    assert e.value.status == 422
+    with pytest.raises(api.ApiError) as e:
+        _api_inspect(registry, d, b"\xa3\x95" + bytes(64))
+    assert e.value.status == 400 and "DataFlash" in e.value.detail
+    with pytest.raises(api.ApiError) as e:
+        _api_inspect(registry, d, b"")
+    assert e.value.status == 400 and "empty" in e.value.detail
+    monkeypatch.setattr(api, "MAX_LOG_BYTES", 30)
+    with pytest.raises(api.ApiError) as e:
+        _api_inspect(registry, d, bytes(100))
+    assert e.value.status == 413

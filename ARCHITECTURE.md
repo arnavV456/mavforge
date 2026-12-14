@@ -100,7 +100,11 @@ From the bottom up. Each layer imports only from the layers below it.
 ### 6. Front ends
 
 `cli.py` (one `cmd_*` function per subcommand; `build_parser()` also generates the CLI
-reference on the website), `api.py` with `server.py`, and `mavforge/web/`.
+reference on the website), `api.py` with `server.py`, and `mavforge/web/`. Top-level
+`--help` is grouped by `COMMAND_GROUPS` in `cli.py`; a new command must be added to a
+group (`tests/test_cli_help.py` checks). The studio's Inspect log tab posts the file as
+base64 to `/api/inspect`, which calls `inspector.inspect_bytes` (no git history match,
+since there is no dialect path).
 
 ## How `inspect` works
 

@@ -250,6 +250,36 @@ def budget_(registry: Registry, query: dict, body: dict) -> dict:
         raise ApiError(400, str(e))
 
 
+MAX_LOG_BYTES = 64 * 1024 * 1024
+
+
+def inspect_(registry: Registry, query: dict, body: dict) -> dict:
+    """Inspect an uploaded .tlog or raw capture (base64) with the project's dialect."""
+    import base64
+    import binascii
+
+    from .inspector import InspectError, Inspector, format_report, inspect_bytes
+    d = _dialect(body)
+    b64 = _need(body, "log")
+    name = body.get("filename") if isinstance(body.get("filename"), str) else "the log"
+    if len(b64) > MAX_LOG_BYTES * 4 // 3 + 4:
+        raise ApiError(413, f"the log is larger than {MAX_LOG_BYTES // (1024 * 1024)} MB; "
+                            "use `mavforge inspect` on your computer")
+    try:
+        data = base64.b64decode(b64, validate=True)
+    except (binascii.Error, ValueError):
+        raise ApiError(422, "field 'log' must be base64")
+    ins = Inspector(d, registry)
+    try:
+        kind = inspect_bytes(ins, data, name[:200])
+    except InspectError as e:
+        raise ApiError(400, str(e))
+    rep = ins.summary()
+    rep["kind"] = kind
+    rep["report"] = format_report(rep, f"{name[:200]} ({kind})")
+    return rep
+
+
 def commands_(registry: Registry, query: dict, body: dict) -> list:
     from .command import commands, describe
     return [describe(c) for c in commands(_dialect(body), registry)]
@@ -288,6 +318,7 @@ ROUTES: dict[tuple[str, str], Callable[[Registry, dict, dict], Any]] = {
     ("POST", "merge"): merge_,
     ("POST", "generate"): generate,
     ("POST", "budget"): budget_,
+    ("POST", "inspect"): inspect_,
     ("POST", "commands"): commands_,
     ("POST", "command"): command_,
 }

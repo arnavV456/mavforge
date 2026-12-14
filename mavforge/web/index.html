@@ -38,6 +38,7 @@
   <aside class="panel">
     <div class="tabs" role="tablist">
       <button role="tab" data-tab="problems" class="active">Problems <span id="tab-count" class="count"></span></button>
+      <button role="tab" data-tab="inspect">Inspect log</button>
       <button role="tab" data-tab="xml">XML</button>
       <button role="tab" data-tab="sim">Simulator</button>
       <button role="tab" data-tab="docs">Docs</button>
@@ -47,6 +48,13 @@
       <button role="tab" data-tab="gen">Generate</button>
     </div>
     <div class="tab-body" id="tab-problems"><ul id="problems" class="problems"></ul></div>
+    <div class="tab-body" id="tab-inspect" hidden>
+      <p class="muted">Messages missing? Open the telemetry log (.tlog) your ground station recorded, or a raw capture. Every frame is decoded with this project's dialect, and each message a receiver using it would drop is explained. The log stays on this computer.</p>
+      <div class="row"><button id="ins-pick" class="small">Open log…</button><input id="ins-file" type="file" accept=".tlog,.raw,.bin,application/octet-stream" hidden><span id="ins-name" class="muted"></span></div>
+      <div id="ins-error" class="error-box" hidden></div>
+      <div id="ins-out"></div>
+      <p class="muted">No heartbeat at all? That is a link problem, not a dialect problem: run <code>mavforge doctor</code> on the computer wired to the flight controller. For a live link: <code>mavforge inspect your_dialect.xml udpin:0.0.0.0:14550</code>.</p>
+    </div>
     <div class="tab-body" id="tab-xml" hidden>
       <div class="row"><button id="copy-xml" class="small">Copy</button><span class="muted">Live preview of the dialect file</span></div>
       <pre id="xml" class="code"></pre>

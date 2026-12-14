@@ -21,6 +21,9 @@ mavforge inspect my_dialect.xml udpin:0.0.0.0:14550 --show   # live
 using your dialect would drop, it says why: causes 1, 2 and 3 below. If the message is not
 in its list at all, it was never sent: see causes 4 to 6.
 
+Nothing to install: import your dialect into the [studio](../studio/) and open the log
+in its **Inspect log** tab. The log is read in your browser and is not uploaded.
+
 ## 1. The receiver does not know the message
 
 A receiver can only decode messages compiled into it, or loaded at run time. The frame

@@ -61,6 +61,14 @@ the full report. Rates use the log's timestamps, so a `.tlog` reports the rates 
 vehicle sent, not how fast the file was read. ArduPilot DataFlash logs (`.bin`) are
 not MAVLink, and the inspector says so.
 
+## In the studio
+
+The studio's **Inspect log** tab runs the same inspection on a `.tlog` or raw capture
+with the project you are editing, so you can try a fix to the dialect and re-check the
+log at once. In the [hosted studio](../studio/) the log is read by Python running in
+your browser and never leaves your computer. Live links, signing checks and the match
+against your dialect's git history need the command line.
+
 ## Sources
 
 | Source | Example |

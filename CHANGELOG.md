@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+**New**
+- Studio: an **Inspect log** tab. Open a `.tlog` or raw capture and see every message
+  decoded with the project's dialect and why each dropped one is dropped: the same report
+  as `mavforge inspect`. In the hosted studio the log is read in the browser and never
+  uploaded.
+- `mavforge --help` lists the commands by task, with `doctor` and `inspect` first under
+  "Messages not arriving? Start here", followed by examples. The website's CLI reference
+  uses the same groups.
+
 ## 0.5.1 (2026-12-15)
 
 **New**

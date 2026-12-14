@@ -217,7 +217,7 @@ def cli_reference() -> str:
     import argparse
     import os
 
-    from mavforge.cli import build_parser
+    from mavforge.cli import COMMAND_GROUPS, build_parser
     os.environ["COLUMNS"] = "88"  # stable wrapping, whatever terminal builds the site
     p = build_parser()
     p.prog = "mavforge"
@@ -227,8 +227,12 @@ def cli_reference() -> str:
          "Every `mavforge` command, generated from the program's own help text when this site was built. "
          "Run `mavforge COMMAND --help` for the same on your machine.", "",
          "| Command | What it does |", "|---|---|"]
-    L += [f"| [`{n}`](#{n}) | {helps.get(n, '')} |" for n in sub.choices]
-    for name, sp in sub.choices.items():
+    order = [n for _, names in COMMAND_GROUPS for n in names]
+    for title, names in COMMAND_GROUPS:
+        L.append(f"| **{title}** | |")
+        L += [f"| [`{n}`](#{n}) | {helps.get(n, '')} |" for n in names]
+    for name in order:
+        sp = sub.choices[name]
         L += ["", f'<h2 id="{name}">{name}</h2>', "", helps.get(name, "") + ".", "", "```text",
               sp.format_help().rstrip(), "```"]
         inner = [a for a in sp._actions if isinstance(a, argparse._SubParsersAction)]

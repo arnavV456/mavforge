@@ -47,3 +47,19 @@ for (const f of ["generated/python/drone_health.py", "integrations/ardupilot/set
   check(names.includes(f), `bundle contains ${f}`);
 }
 check(api("POST", "simulate", { dialect, message: "NOPE" }).status === 404, "errors map to HTTP status codes");
+
+// Inspect a log in the browser: a .tlog of the simulated frame, then one sent with another CRC_EXTRA.
+function tlog(hex, n) {
+  const fr = Buffer.from(hex.replace(/\s+/g, ""), "hex");
+  const parts = [];
+  for (let i = 0; i < n; i++) {
+    const ts = Buffer.alloc(8); ts.writeBigUInt64BE(1_700_000_000_000_000n + BigInt(i) * 100_000n);
+    parts.push(ts, fr);
+  }
+  return Buffer.concat(parts).toString("base64");
+}
+const ins = json(api("POST", "inspect", { dialect, filename: "t.tlog", log: tlog(sim.hex, 10) }));
+check(ins.kind === "tlog" && ins.frames === 10 && ins.findings.length === 0, "inspects a .tlog with no problems");
+const bad = Buffer.from(sim.hex.replace(/\s+/g, ""), "hex"); bad[bad.length - 1] ^= 0xff;
+const insBad = json(api("POST", "inspect", { dialect, filename: "t.tlog", log: tlog(bad.toString("hex"), 10) }));
+check(insBad.messages[0].status !== "ok" && insBad.findings.length > 0, "explains frames that would be dropped");
