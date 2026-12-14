@@ -89,6 +89,7 @@ mavforge/
   wire.py        field ordering and payload layout
   codec.py       v1/v2 frame encode/decode with a byte map
   inspector.py   `inspect`: frame reader, CRC_EXTRA recovery, drop diagnosis, live links
+  doctor.py      `doctor`: companion-computer serial setup, baud scan, two-way link check
   signing.py     MAVLink 2 signing: keys, SETUP_SIGNING, sign / verify, per-stream checks
   command.py     MAV_CMD lookup, parameter filling, COMMAND_LONG / COMMAND_INT encoding
   budget.py      link budget: planned or measured bytes per second against link capacity

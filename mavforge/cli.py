@@ -446,6 +446,19 @@ def cmd_command(a):
             print(f"  param{i} = {v:g}{units}" + (f"  ({label})" if label else ""))
 
 
+def cmd_doctor(a):
+    from .doctor import format_doctor, run_doctor
+    bauds = [int(b) for b in a.baud] if a.baud else None
+    if not a.json:
+        print("Checking the link to the flight controller (this changes nothing)...", file=sys.stderr)
+    rep = run_doctor(a.source, bauds=bauds, seconds=a.seconds, probe=not a.no_probe)
+    if a.json:
+        print(json.dumps(rep, indent=2))
+    else:
+        print(format_doctor(rep, _c))
+    sys.exit(0 if rep["healthy"] or (a.no_probe and not any(c["status"] == "fail" for c in rep["checks"])) else 1)
+
+
 def cmd_generate(a):
     from .codegen import CodegenError, generate
     d = _load_valid(a.file)
@@ -655,6 +668,19 @@ def build_parser() -> argparse.ArgumentParser:
     _key_args(s, "to verify signed frames (default: $MAVFORGE_SIGNING_KEY)")
     s.add_argument("-v", "--verbose", action="store_true", help="print each message ID when first seen")
     s.set_defaults(fn=cmd_inspect)
+
+    s = sub.add_parser("doctor", help="no heartbeat? check a companion computer's or radio's link to the flight controller",
+                       description="Find out why a Raspberry Pi, Jetson, laptop or telemetry radio gets no heartbeat "
+                                   "from a flight controller: serial port setup, permissions, the wiring and baud rate, "
+                                   "and whether the link works in both directions. It changes nothing; each problem "
+                                   "comes with the fix.")
+    s.add_argument("source", nargs="?", help="a serial port (/dev/ttyAMA0, serial:/dev/ttyUSB0:57600, COM3) or a link "
+                                             "(udpin:0.0.0.0:14550, tcp:127.0.0.1:5760). Default: every serial port found")
+    s.add_argument("--baud", action="append", metavar="N", help="baud rate to try (repeatable; default: the common ones)")
+    s.add_argument("--seconds", type=float, default=2.0, help="how long to listen at each baud rate (default 2)")
+    s.add_argument("--no-probe", action="store_true", help="only check this computer's setup; do not open any port")
+    s.add_argument("--json", action="store_true")
+    s.set_defaults(fn=cmd_doctor)
 
     s = sub.add_parser("signing", help="MAVLink 2 signing: make a key, a SETUP_SIGNING frame, sign or verify a frame",
                        description="MAVLink 2 signing helpers. To check the signing on a link or a log, use "

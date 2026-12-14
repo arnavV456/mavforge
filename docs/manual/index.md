@@ -20,6 +20,7 @@ and as the same studio [in your browser](../studio/), with nothing to install.
 
 | Task | Page |
 |---|---|
+| Find out why a Pi, Jetson or radio gets no heartbeat from the flight controller | [No heartbeat? `mavforge doctor`](doctor.html) |
 | Check a dialect for conflicts and mistakes | [Validation and advice](validation.html) |
 | Catch breaking changes in pull requests | [Compatibility and CI](compatibility.html) |
 | Find out why messages are dropped on a link or in a log | [Inspect a link or log](inspect.html) |

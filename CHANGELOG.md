@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+**New**
+- `mavforge doctor`: no heartbeat from the flight controller? It checks a companion
+  computer's or radio's link step by step and gives the fix for each problem: the
+  Raspberry Pi or Jetson serial setup (UART on, serial console, getty, `nvgetty`),
+  ModemManager, port permissions, other programs holding the port, the baud rate (it
+  listens for a real HEARTBEAT at each common rate), MAVLink 1, and whether the link works
+  in both directions (a one-way TX/RX link, or a flight controller that requires signing).
+  It also checks network links (`udpin:`, `tcp:`). It changes nothing; `--json` for scripts.
+- A documentation section on the website: guides for every command and integration kit, a
+  reference of every check code, and a CLI reference generated from the program's help.
+- `pyserial` is now a dependency, so serial ports work after a plain `pip install mavforge`.
+
 ## 0.4.0 (2026-12-14)
 
 **New**

@@ -120,7 +120,7 @@ def tutorials(out: Path) -> None:
 DOCS_NAV = [
     ("Start", [("index", "Overview"), ("install", "Install"), ("first-dialect", "Your first dialect"),
                ("studio", "The studio")]),
-    ("Guides", [("validation", "Validation and advice"), ("compatibility", "Compatibility and CI"),
+    ("Guides", [("doctor", "No heartbeat? doctor"), ("validation", "Validation and advice"), ("compatibility", "Compatibility and CI"),
                 ("inspect", "Inspect a link or log"), ("signing", "Signing"), ("commands", "Custom commands"),
                 ("budget", "Link budget"), ("codegen", "Code, docs and bundles")]),
     ("Integrations", [("ardupilot", "ArduPilot"), ("px4", "PX4"), ("missionplanner", "Mission Planner"),

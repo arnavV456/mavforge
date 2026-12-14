@@ -40,6 +40,7 @@ from one project file, with a web studio and a CLI.
 | MAVSDK kit: typed C++ client over `MavlinkDirect` (runtime XML, so no MAVSDK rebuild), with typed helpers for custom `MAV_CMD`s | ✓ | `mavsdk` |
 | QGroundControl kit: Fly View panel with live values and sparklines, per-message fact groups, `setup_qgc.sh` to build QGC with the dialect | ✓ | `qgc` |
 | Wireshark dissector: Lua plugin for the dialect, bound to your UDP/TCP ports | ✓ | `wireshark` |
+| Link doctor: no heartbeat from the flight controller? Checks a Raspberry Pi's, Jetson's or radio's serial setup, permissions, wiring and baud rate, and whether the link works both ways, with the fix for each problem | | `doctor` |
 | Packet inspector: decode a live link (UDP, TCP, serial) or a `.tlog` with your dialect and explain every dropped message: the sender's CRC_EXTRA and the git commit it matches, missing includes, unknown IDs, signing, damage, loss | | `inspect` |
 | MAVLink 2 signing: make a key (random, or from a passphrase as MAVProxy does), the SETUP_SIGNING frame that gives it to a vehicle, sign and verify frames, and check every signature and timestamp on a link or log | | `signing`, `inspect --key` |
 | Command designer: parameters (label, units, enum, range, default) and flags for custom `MAV_CMD`s, checked as you type; encode any command as `COMMAND_LONG` or `COMMAND_INT` | ✓ | `command` |
@@ -74,6 +75,7 @@ mavforge simulate examples/drone_health.xml DRONE_HEALTH --sample --set cpu_load
 mavforge decode examples/drone_health.xml "FD 1F 00 ..."
 mavforge command my_dialect.xml MY_SET_GAIN -p gain=6.5 -v      # COMMAND_LONG frame for a custom MAV_CMD
 mavforge budget examples/drone_health.xml --baud 57600 --rate DRONE_HEALTH=5 --rate ATTITUDE=10
+mavforge doctor                                      # no heartbeat from the flight controller? find out why
 mavforge signing key --passphrase "..."              # then: signing setup, inspect --key
 mavforge generate examples/drone_health.xml --lang C --lang Python -o generated
 mavforge diff old.xml new.xml                        # exit 1 if breaking
@@ -202,6 +204,27 @@ message table (`MAVLink.MAVLINK_MESSAGE_INFOS`), after which the messages:
 includes) and rebinds the dissector to your ports (`--udp-port`, `--tcp-port`,
 repeatable). Load it with `wireshark -X lua_script:my_dialect.lua` or copy it
 into Wireshark's plugins folder; the generated README has the paths.
+
+## No heartbeat? `mavforge doctor`
+
+Wired a Raspberry Pi, a Jetson or a telemetry radio to a flight controller and nothing
+arrives? `mavforge doctor` checks the computer's side (UART turned on, serial console,
+getty, ModemManager, permissions, another program holding the port), listens for a real
+HEARTBEAT at each common baud rate, and asks the flight controller for a message to check
+the link works in both directions. Every problem comes with its fix, and it changes nothing.
+
+```console
+$ mavforge doctor tcp:127.0.0.1:5762
+     Checking tcp:127.0.0.1:5762
+OK   Heartbeat on tcp:127.0.0.1:5762
+       ArduPilot, quadrotor, system 1 component 1 (MAVLink 2).
+FAIL The flight controller signs its messages and ignored ours
+       Signing is on, so it drops unsigned messages from this computer (except on its first port,
+       USB on most boards).
+```
+
+(ArduCopter SITL with a signing key, on its second port.) See the
+[doctor guide](https://arnavv456.github.io/mavforge/docs/doctor.html).
 
 ## Inspect a link or a log: why is my message dropped?
 
@@ -449,6 +472,7 @@ mavforge/
   wire.py        field ordering and payload layout
   codec.py       v1/v2 frame encode/decode with a byte map
   inspector.py   `inspect`: frame reader, CRC_EXTRA recovery, drop diagnosis, live links
+  doctor.py      `doctor`: companion-computer serial setup, baud scan, two-way link check
   signing.py     MAVLink 2 signing: keys, SETUP_SIGNING, sign / verify, per-stream checks
   command.py     MAV_CMD lookup, parameter filling, COMMAND_LONG / COMMAND_INT encoding
   budget.py      link budget: planned or measured bytes per second against link capacity
