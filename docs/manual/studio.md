@@ -6,6 +6,10 @@ runs the same Python code in your browser.
 
 ![The MAVForge studio](../studio.png)
 
+A 64-second tour:
+
+<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/cAoSy_HqQNY" title="MAVForge studio demo" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>
+
 ## Layout
 
 - **Top bar:** the dialect's name, its includes and its version, plus **Import XML**,

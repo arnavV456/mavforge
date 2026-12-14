@@ -4,6 +4,10 @@
 mavforge ardupilot my_dialect.xml -o ardupilot_kit
 ```
 
+The kit end to end in ArduCopter SITL, with a breaking change caught by `mavforge check`:
+
+<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/Tqf616xQYy0" title="MAVForge ArduPilot demo" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>
+
 `mavforge ardupilot` writes a kit for ArduPilot. ArduPilot (like QGroundControl)
 compiles upstream `all.xml`, and even Lua scripts can only use messages compiled
 into the firmware, so the kit has two parts:

@@ -6,7 +6,9 @@ see what a wrong key looks like, and turn signing off again. You will use the Ar
 simulator (SITL), so no hardware is needed. Every output below is from a real run against
 ArduCopter 4.8.0-dev SITL.
 
-It takes about 10 minutes plus one firmware build.
+It takes about 10 minutes plus one firmware build. Prefer to watch first? Here is the whole run as a short video: <https://youtu.be/7LBwxxsqx70>
+
+<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/7LBwxxsqx70" title="MAVForge signing demo" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>
 
 **You need:**
 

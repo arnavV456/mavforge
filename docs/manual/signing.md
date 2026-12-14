@@ -5,6 +5,8 @@ replaying recorded ones. MAVForge makes keys, gives them to vehicles, and checks
 signature on a link or in a log. For a full walk-through on ArduPilot SITL, follow the
 [signing tutorial](../tutorials/signing-ardupilot.html).
 
+<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/7LBwxxsqx70" title="MAVLink 2 signing on ArduPilot with MAVForge" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>
+
 ## How it works
 
 A signed frame sets bit 0x01 of the incompatibility flags and carries 13 extra bytes:

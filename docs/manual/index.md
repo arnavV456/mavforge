@@ -39,6 +39,14 @@ and as the same studio [in your browser](../studio/), with nothing to install.
 - [A custom MAVLink message in ArduPilot and Mission Planner](../tutorials/ardupilot-mission-planner.html)
 - [MAVLink 2 signing on ArduPilot, step by step](../tutorials/signing-ardupilot.html)
 
+## Videos
+
+| Video | Length |
+|---|---|
+| [The studio in your browser](https://youtu.be/cAoSy_HqQNY): design, check, simulate and generate | 64 s |
+| [A custom message in ArduPilot, end to end](https://youtu.be/Tqf616xQYy0): kit, firmware, SITL, CI | 77 s |
+| [MAVLink 2 signing on ArduPilot](https://youtu.be/7LBwxxsqx70): key, SETUP_SIGNING, verify every frame | 83 s |
+
 ## Reference
 
 - [Command-line reference](cli.html): every command and option.
