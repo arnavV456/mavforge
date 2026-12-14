@@ -10,6 +10,13 @@
   prints it and SARIF output carries it. Fetching into a folder filled before removes files
   the new ref no longer has.
 
+**Fixed**
+- pymavlink 2.4.50 or newer is now required (and below 2.5). Older versions reject the
+  `maxValue` attribute that current upstream `common.xml` uses, so code generation failed
+  when an older pymavlink was already installed. CI also runs on the oldest allowed
+  versions, weekly against upstream, and against pymavlink's development branch, where
+  the ArduPilot Lua modules already match the new mavgen output for all 381 messages.
+
 ## 0.5.0 (2026-12-15)
 
 **New**

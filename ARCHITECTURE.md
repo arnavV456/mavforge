@@ -180,7 +180,7 @@ against the built site before it is deployed.
 
 | Workflow | When | What |
 |---|---|---|
-| `ci.yml` | push to main, pull requests | Tests on Python 3.10 and 3.13 (with tshark, Lua 5.4, nlohmann-json installed so those tests run); the Mission Planner job builds Mission Planner's real MAVLink library and checks the plugin against it; `dialect-check` runs this repository's own Action on `examples/` |
+| `ci.yml` | push to main, pull requests | Tests on Python 3.10 and 3.13 (with tshark, Lua 5.4, nlohmann-json installed so those tests run); the Mission Planner job builds Mission Planner's real MAVLink library and checks the plugin against it; `dialect-check` runs this repository's own Action on `examples/`; `lowest-deps` runs the suite on Python 3.10 with the oldest allowed pymavlink, lxml and pyserial. Also weekly (Monday 04:00 UTC) and by hand, when `pymavlink-master` adds a run against pymavlink's development branch |
 | `px4-sitl.yml` | PX4 kit changes, weekly (Monday 03:00 UTC) against PX4 main, by hand | Applies the kit to PX4 in PX4's dev container, builds SITL, and checks both directions field by field. A skipped test counts as a failure |
 | `pages.yml` | push to main | Builds and smoke-tests the site, then deploys to GitHub Pages |
 | `release.yml` | a `v*` tag (including one made by creating a release) | Checks the tag matches `pyproject.toml`, builds and `twine check`s, uploads files to the GitHub release, and publishes to PyPI by trusted publishing when the repository variable `PUBLISH_TO_PYPI` is `true` |
@@ -225,6 +225,8 @@ skip without it (see `CONTRIBUTING.md`). The most important groups:
 | False errors on an upstream dialect | `validate.py`; every upstream dialect must validate with 0 errors |
 | `inspect` reports problems on a log that is fine | `inspector.py` `add()` and `findings()`; reproduce with a captured log |
 | `check` answers differently from one day to the next | upstream changed; pin it with `--definitions-ref` (decision 0014) |
+| Code generation fails with an XML schema error on upstream files | the installed pymavlink is older than the upstream XML; raise the floor in `pyproject.toml` (decision 0021) |
+| Weekly `pymavlink-master` job fails | a mavgen change is coming; fix it before pymavlink releases, then move the `<2.5` cap |
 | CI cannot find tshark or nlohmann-json | the runner image moved on; keep `ubuntu-24.04` |
 | PX4 weekly job fails | PX4 main changed an API the kit uses; compare with `PX4_PINNED` in `px4-sitl.yml` |
 | The browser studio fails to load | Pyodide version in `pages.yml`, `PYODIDE_FILES` in `site/build.py`, `site/studio/browser.js` |

@@ -24,7 +24,7 @@ classifiers = [
 
 requires-python = ">=3.10"
 dependencies = [
-  "pymavlink>=2.4.40",
+  "pymavlink>=2.4.50,<2.5",
   "lxml>=4.9",
   "pyserial>=3.5",
 ]

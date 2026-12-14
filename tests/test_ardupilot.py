@@ -26,7 +26,8 @@ def dialect() -> Dialect:
 
 
 def test_modules_match_mavgen_for_every_upstream_message(registry, tmp_path):
-    """Our Lua modules equal mavgen's Lua output (plus extensions_start) for ~400 messages."""
+    """Our Lua modules equal mavgen's Lua output for ~400 messages. pymavlink 2.4.50 leaves
+    out extensions_start, which we add; pymavlink master (Dec 2026) writes the same line."""
     from pymavlink.generator import mavgen
     out = tmp_path / "modules" / "MAVLink"
     mavgen.mavgen(mavgen.Opts(str(out), wire_protocol="2.0", language="Lua", validate=False),
@@ -39,8 +40,11 @@ def test_modules_match_mavgen_for_every_upstream_message(registry, tmp_path):
                 continue
             ref = path.read_text()
             ours = ardupilot.message_module(m)
-            ours_wo = "\n".join(l for l in ours.splitlines() if ".extensions_start" not in l)
-            assert ours_wo.strip() == ref.strip(), m.name
+            if ".extensions_start" in ref:
+                assert ours.strip() == ref.strip(), m.name
+            else:
+                ours_wo = "\n".join(l for l in ours.splitlines() if ".extensions_start" not in l)
+                assert ours_wo.strip() == ref.strip(), m.name
             assert (".extensions_start" in ours) == bool(m.extension_fields)
             checked += 1
     assert checked > 300

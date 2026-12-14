@@ -26,3 +26,4 @@ its consequences. See [0001](0001-record-decisions.md) for how records are kept,
 | 0018 | [End-to-end tests: PX4 SITL in CI, ArduPilot and MAVSDK opt-in](0018-sitl-tests.md) | 2026-12-12 |
 | 0019 | [Signing keys and signatures match MAVProxy and pymavlink](0019-signing-matches-mavproxy.md) | 2026-12-14 |
 | 0020 | [Every number and example in the docs comes from a real run](0020-numbers-from-real-output.md) | 2026-12-09 |
+| 0021 | [pymavlink is held to a tested range](0021-pymavlink-version-range.md) | 2026-12-15 |
