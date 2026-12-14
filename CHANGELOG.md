@@ -14,6 +14,16 @@
   reference of every check code, and a CLI reference generated from the program's help.
 - `pyserial` is now a dependency, so serial ports work after a plain `pip install mavforge`.
 
+**Fixed**
+- `mavforge inspect` no longer calls frames damaged when they were trimmed after their
+  checksum was computed. QGroundControl logs a re-serialised copy of each frame, which drops
+  the payload's trailing zero bytes but keeps the original checksum, so frames from senders
+  that do not trim (a SiK radio's RADIO_STATUS) fail the checksum in the .tlog. These were
+  reported as `CORRUPTED` ("check baud rate, wiring, radio range"), or now and then as a
+  `CRC_MISMATCH` with a made-up CRC_EXTRA. They are now `TRIMMED_AFTER_CRC`: the data is
+  intact and decodes, and the finding names the logger instead of the link. On one real
+  30-minute flight log this accounts for all 1,390 rejected RADIO_STATUS frames.
+
 ## 0.4.0 (2026-12-14)
 
 **New**

@@ -156,6 +156,7 @@ frames), **WARN** or **INFO**. See [Inspect a link or log](inspect.html).
 | `V1_LENGTH` | drop | MAVLink 1 payloads whose length differs from your definition. |
 | `SIGNATURE_BAD` | drop | Signed with a different key, or changed in transit. Needs `--key`. |
 | `SIGNATURE_REPLAY` | drop | A signing timestamp that does not increase on its stream. Needs `--key`. |
+| `TRIMMED_AFTER_CRC` | warn | Frames whose checksum is valid only with the payload's trailing zero bytes put back: something re-serialised them after the checksum was computed. The data is intact and decodes. In a .tlog this is usually QGroundControl's logger (frames from senders that do not trim, such as a SiK radio's RADIO_STATUS); on a live link, a router or forwarder. Not a link fault. |
 | `CORRUPTED` | warn | Damaged frames: no CRC_EXTRA makes the checksum valid. Check baud rate, wiring and radio range. |
 | `SEQUENCE_GAPS` | warn | Sequence numbers show frames lost on the link (or not captured). |
 | `LONGER_PAYLOAD` | warn | The sender has extension fields your definition lacks; their values are ignored. |

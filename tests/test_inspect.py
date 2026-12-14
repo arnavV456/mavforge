@@ -17,7 +17,7 @@ import pytest
 from mavforge import cli
 from mavforge.codec import encode, sample_values
 from mavforge.crc import X25, crc_extra
-from mavforge.inspector import (FrameReader, InspectError, Inspector, Link, RawFrame, _crc_step, _frame_at,
+from mavforge.inspector import (FrameReader, InspectError, Inspector, Link, RawFrame, _crc_step, _frame_at, _x25,
                                 detect_file_kind, format_report, heartbeat_frame, inspect_file, read_file,
                                 run_live)
 from mavforge.xmlio import load_dialect
@@ -245,6 +245,70 @@ def test_sender_using_the_upstream_definition_is_named(tmp_path, registry):
     ins.add_all(frames)
     (f,) = finding(ins.summary(), "CRC_MISMATCH")
     assert "matches the upstream definition in common.xml" in f["message"]
+
+
+def logger_trimmed(msg, values, seq=0, sysid=51, compid=68):
+    """A frame as QGroundControl logs one from a sender that does not trim: checksum over
+    the full payload, then the payload's trailing zeros removed and the checksum kept."""
+    from mavforge.codec import pack_payload
+    payload = pack_payload(msg, values, 3)
+    head = bytes([0, 0, seq, sysid, compid]) + msg.id.to_bytes(3, "little")
+    crc = _crc_step(_x25(bytes([len(payload)]) + head + payload), crc_extra(msg))
+    cut = payload.rstrip(b"\0") or payload[:1]
+    return bytes([0xFD, len(cut)]) + head + cut + crc.to_bytes(2, "little")
+
+
+def test_frames_trimmed_after_the_checksum_are_not_called_damaged(tmp_path, registry):
+    d = dialect()
+    rs = upstream(registry, "RADIO_STATUS")
+    log = Log()
+    vals = {"rssi": 180, "remrssi": 170, "txbuf": 100, "noise": 40, "remnoise": 0, "rxerrors": 0, "fixed": 3}
+    for i in range(20):
+        if i % 4:
+            log.raw(logger_trimmed(rs, vals, seq=i))  # trailing remnoise == 0 trimmed after the CRC
+        else:
+            log.add(rs, dict(vals, remnoise=35), sysid=51, compid=68)  # nothing to trim: a valid frame
+    frames, _, _ = read_file(log.write(tmp_path / "r.tlog"), {})
+    assert sorted(len(f.payload) for f in frames) == [8] * 15 + [9] * 5
+    ins = Inspector(d, registry)
+    decoded = [ins.add(f) for f in frames]
+    rep = ins.summary()
+    r = row(rep, "RADIO_STATUS")
+    assert (r["crc_ok"], r["trimmed"], r["crc_bad"], r["corrupted"]) == (5, 15, 0, 0)
+    assert r["status"] == "ok"
+    assert not finding(rep, "CORRUPTED") and not finding(rep, "CRC_MISMATCH")
+    (f,) = finding(rep, "TRIMMED_AFTER_CRC", rs.id)
+    assert "15 of 20 frames" in f["message"] and "1 trailing zero byte put back" in f["message"]
+    # the data is intact, so the frames still decode
+    assert decoded[1]["fields"]["rssi"] == 180 and decoded[1]["fields"]["remnoise"] == 0
+
+
+def test_only_trimmed_frames_are_reported_as_dropped(tmp_path, registry):
+    d = dialect()
+    rs = upstream(registry, "RADIO_STATUS")
+    log = Log()
+    for i in range(3):
+        log.raw(logger_trimmed(rs, {"rssi": 1, "remrssi": 0, "txbuf": 0, "noise": 0, "remnoise": 0,
+                                    "rxerrors": 0, "fixed": 0}, seq=i))
+    frames, _, _ = read_file(log.write(tmp_path / "t.tlog"), {})
+    ins = Inspector(d, registry)
+    ins.add_all(frames)
+    rep = ins.summary()
+    assert row(rep, "RADIO_STATUS")["status"] == "trimmed"
+    assert "4 trailing zero bytes" in finding(rep, "TRIMMED_AFTER_CRC")[0]["message"]
+    assert "DROPPED: trimmed after checksum" in format_report(rep, "t.tlog")
+
+
+def test_trimmed_frames_of_a_message_outside_your_includes(tmp_path, registry):
+    meminfo = upstream(registry, "MEMINFO", "ardupilotmega.xml")
+    log = Log()
+    log.raw(logger_trimmed(meminfo, {"brkval": 7, "freemem": 0, "freemem32": 0}))
+    frames, _, _ = read_file(log.write(tmp_path / "u.tlog"), {})
+    ins = Inspector(dialect(), registry)
+    ins.add_all(frames)
+    rep = ins.summary()
+    assert finding(rep, "NOT_INCLUDED", meminfo.id) and finding(rep, "TRIMMED_AFTER_CRC", meminfo.id)
+    assert not finding(rep, "CORRUPTED") and not finding(rep, "UNKNOWN_ID")
 
 
 def test_missing_include_is_named(tmp_path, registry):

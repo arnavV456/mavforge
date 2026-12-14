@@ -102,6 +102,25 @@ class RawFrame:
     def crc_with(self, extra: int) -> int:
         return _crc_step(self.crc_state, extra)
 
+    def trimmed_after_crc(self, extras: Iterable[int], full_len: int) -> tuple[int, int] | None:
+        """(CRC_EXTRA, zero bytes) when the checksum fits the payload with trailing zeros put back.
+
+        MAVLink 2 senders drop trailing zero bytes from the payload before computing the
+        checksum. A frame whose checksum was computed over the full payload and that was
+        trimmed afterwards (by whatever re-serialised it) fails the checksum as it stands,
+        but its data is intact.
+        """
+        if self.version != 2 or self.signed or self.length >= full_len:
+            return None
+        rest = self.data[2:10] + self.payload
+        extras = tuple(extras)
+        for k in range(1, full_len - self.length + 1):
+            state = _x25(bytes([self.length + k]) + rest + bytes(k))
+            for cx in extras:
+                if _crc_step(state, cx) == self.received_crc:
+                    return cx, k
+        return None
+
     def matching_extras(self) -> list[int]:
         """Every CRC_EXTRA that makes this frame's checksum valid (solved, not searched)."""
         want = self.received_crc ^ (self.crc_state >> 8)
@@ -421,6 +440,8 @@ class MessageStats:
     crc_ok: int = 0
     crc_bad: int = 0
     corrupted: int = 0  # bad checksum for every CRC_EXTRA: damaged in transit
+    trimmed: int = 0  # checksum computed before the payload's trailing zeros were removed
+    trimmed_bytes: Counter = field(default_factory=Counter)  # zero bytes removed -> frames
     v1: int = 0
     v2: int = 0
     signed: int = 0
@@ -539,6 +560,8 @@ class Inspector:
             if matched:
                 st.crc_ok += 1
                 st.upstream_match.update(matched)
+            elif self._trimmed(fr, st, [(dn, m, c) for dn, m, c in self.upstream.get(fr.msgid, ())]):
+                pass
             else:
                 ex = fr.matching_extras()
                 if ex:
@@ -556,6 +579,11 @@ class Inspector:
             st.last_fields = vals
             return {"name": msg.name, "msgid": fr.msgid, "sysid": fr.sysid, "compid": fr.compid,
                     "t": fr.t, "fields": vals}
+        msg = self.messages[fr.msgid][0]
+        if self._trimmed(fr, st, [("", msg, cx)]):
+            vals = _unpack_payload(msg, fr.payload[: payload_length(msg)])
+            return {"name": msg.name, "msgid": fr.msgid, "sysid": fr.sysid, "compid": fr.compid,
+                    "t": fr.t, "fields": vals}
         ex = fr.matching_extras()
         if ex:
             st.crc_bad += 1
@@ -563,6 +591,18 @@ class Inspector:
         else:
             st.corrupted += 1
         return None
+
+    def _trimmed(self, fr: RawFrame, st: MessageStats, defs: list[tuple[str, Message, int]]) -> bool:
+        """Count a frame that was zero-trimmed after its checksum was computed."""
+        for dn, m, cx in defs:
+            hit = fr.trimmed_after_crc([cx], payload_length(m))
+            if hit:
+                st.trimmed += 1
+                st.trimmed_bytes[hit[1]] += 1
+                if dn:
+                    st.upstream_match[dn] += 1
+                return True
+        return False
 
     def add_all(self, frames: Iterable[RawFrame]) -> None:
         for fr in frames:
@@ -702,6 +742,18 @@ class Inspector:
                         text = (f"Message ID {mid}: not defined in your dialect or in any upstream dialect; "
                                 f"{st.frames} frames dropped.{extra} Is the sender using another custom dialect?")
                     out.append(Finding("drop", "UNKNOWN_ID", mid, text))
+            if st.trimmed:
+                k = st.trimmed_bytes.most_common(1)[0][0]
+                zeros = f"{k} trailing zero byte{'s' if k != 1 else ''}"
+                out.append(Finding("warn", "TRIMMED_AFTER_CRC", mid,
+                                   f"{label}: {st.trimmed} of {st.frames} frames were trimmed after their checksum was "
+                                   f"computed. Their checksum is valid for the payload with {zeros} put back, so the "
+                                   "data is intact, but a receiver that reads them as they are drops them. This is "
+                                   "not the link: whatever re-serialised the frames removed the zeros (MAVLink 2 "
+                                   "truncation) and kept the original checksum. In a .tlog that is usually the "
+                                   "logger: QGroundControl logs a re-serialised copy of each frame, so frames from "
+                                   "senders that do not trim, such as a SiK radio's RADIO_STATUS, are logged this "
+                                   "way. On a live link, look at the router or forwarder in between."))
             if st.corrupted:
                 out.append(Finding("warn", "CORRUPTED", mid,
                                    f"{label}: {st.corrupted} frames are damaged (no CRC_EXTRA makes their checksum "
@@ -792,6 +844,8 @@ class Inspector:
                 status = "ok"
             elif known and st.crc_bad:
                 status = "crc-mismatch"
+            elif known and st.trimmed and not st.crc_ok:
+                status = "trimmed"
             elif not known and st.source:
                 status = "not-included"
             elif not known:
@@ -802,7 +856,7 @@ class Inspector:
             rows.append({
                 "msgid": mid, "name": st.name, "source": st.source, "frames": st.frames,
                 "rate_hz": round(r, 3) if r is not None else None, "status": status,
-                "crc_ok": st.crc_ok, "crc_bad": st.crc_bad, "corrupted": st.corrupted,
+                "crc_ok": st.crc_ok, "crc_bad": st.crc_bad, "corrupted": st.corrupted, "trimmed": st.trimmed,
                 "v1": st.v1, "v2": st.v2, "signed": st.signed,
                 "sender_crc_extra": self.sender_extra(st),
                 "your_crc_extra": self.extras.get(mid),
@@ -848,7 +902,7 @@ def format_report(rep: dict, source: str, color: Callable[[str, str], str] | Non
     lines.append(f"  {'ID':>7}  {'Message':<28} {'Frames':>7} {'Rate':>9}  Status")
     labels = {"ok": "ok", "crc-mismatch": "DROPPED: checksum (definition differs)",
               "not-included": "DROPPED: not in your includes", "unknown": "DROPPED: unknown ID",
-              "corrupted": "damaged"}
+              "corrupted": "damaged", "trimmed": "DROPPED: trimmed after checksum"}
     for r in rep["messages"]:
         rate = f"{r['rate_hz']:.1f} Hz" if r["rate_hz"] is not None else "-"
         status = labels[r["status"]]

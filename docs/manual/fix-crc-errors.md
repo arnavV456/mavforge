@@ -68,7 +68,9 @@ For cause 2 it names the file to include:
 ```
 
 and for cause 3 it reports `CORRUPTED` frames (no CRC_EXTRA fits) and gaps in the
-sequence numbers. Every code is explained on the [check codes](checks.html#inspector) page.
+sequence numbers. Frames that only fail because something trimmed their payload after the
+checksum was computed (QGroundControl's .tlog writer does this to a SiK radio's
+RADIO_STATUS) are reported separately as `TRIMMED_AFTER_CRC`, not as damage. Every code is explained on the [check codes](checks.html#inspector) page.
 
 ## Fix it, and keep it fixed
 
