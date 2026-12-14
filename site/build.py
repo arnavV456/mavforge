@@ -120,7 +120,8 @@ def tutorials(out: Path) -> None:
 DOCS_NAV = [
     ("Start", [("index", "Overview"), ("install", "Install"), ("first-dialect", "Your first dialect"),
                ("studio", "The studio")]),
-    ("Troubleshooting", [("fix-no-heartbeat-pi", "Pi gets no heartbeat"), ("fix-crc-errors", "CRC errors, dropped messages"),
+    ("Troubleshooting", [("fix-no-heartbeat", "No heartbeat"), ("fix-message-not-received", "Custom message not received"),
+                         ("fix-no-heartbeat-pi", "Pi gets no heartbeat"), ("fix-crc-errors", "CRC errors, dropped messages"),
                          ("fix-signing", "Signing not working")]),
     ("Guides", [("doctor", "No heartbeat? doctor"), ("validation", "Validation and advice"), ("compatibility", "Compatibility and CI"),
                 ("inspect", "Inspect a link or log"), ("signing", "Signing"), ("commands", "Custom commands"),

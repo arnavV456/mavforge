@@ -18,6 +18,8 @@ and as the same studio [in your browser](../studio/), with nothing to install.
 
 ## Something not working?
 
+- [No heartbeat from the flight controller](fix-no-heartbeat.html)
+- [Custom MAVLink message not received](fix-message-not-received.html)
 - [Raspberry Pi gets no heartbeat from the flight controller](fix-no-heartbeat-pi.html)
 - [MAVLink CRC errors: "invalid MAVLink CRC" and dropped messages](fix-crc-errors.html)
 - [MAVLink signing not working](fix-signing.html)
