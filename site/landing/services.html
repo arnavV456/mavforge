@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MAVForge services: custom MAVLink integration, reviews and support</title>
-<meta name="description" content="Fixed-price help with custom MAVLink messages: dialect review and CI setup, end-to-end integration into ArduPilot or PX4, ground stations and SDKs, and support plans.">
+<meta name="description" content="Fixed-price help with custom MAVLink messages: finding why messages are dropped, dialect review and CI setup, end-to-end integration into ArduPilot or PX4, ground stations and SDKs, and support plans.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1l7 7-7 7-7-7z' fill='%232f6fde'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -37,6 +37,25 @@
     <h2>Packages</h2>
     <div class="grid pricing">
       <article>
+        <h3>Message not arriving? Found and fixed</h3>
+        <p class="price">$400 <span>fixed</span></p>
+        <ul>
+          <li>Your dialect and a log (or a live session) run through <code>mavforge inspect</code> and <code>doctor</code>.</li>
+          <li>The cause found: a definition mismatch, a missing include, baud rate, wiring, signing or link loss.</li>
+          <li>The fix made in your code or configuration, with a written explanation.</li>
+        </ul>
+        <p class="muted">Typically 2–3 days.</p>
+      </article>
+      <article>
+        <h3>Dialect health check</h3>
+        <p class="price">$250 <span>fixed</span></p>
+        <ul>
+          <li>Your dialect(s) checked against every upstream dialect: ID and name clashes, IDs in allocated blocks, text that breaks code generation.</li>
+          <li>A written page of findings and fixes. No call needed.</li>
+        </ul>
+        <p class="muted">Typically 2 days.</p>
+      </article>
+      <article>
         <h3>Dialect review and CI setup</h3>
         <p class="price">$750 <span>fixed</span></p>
         <ul>
@@ -68,6 +87,7 @@
         <p class="muted">For teams that depend on MAVForge in production.</p>
       </article>
     </div>
+    <p class="muted">Teams based in India: ask for INR pricing in your enquiry.</p>
   </section>
 
   <section id="upwork">
