@@ -127,7 +127,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0}
-      - uses: arnavV456/mavforge@v0.4.0
+      - uses: arnavV456/mavforge@v0.5.0
         with:
           paths: message_definitions
           # private-definitions: company-dialects   # also check against your private dialects
