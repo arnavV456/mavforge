@@ -120,6 +120,8 @@ def tutorials(out: Path) -> None:
 DOCS_NAV = [
     ("Start", [("index", "Overview"), ("install", "Install"), ("first-dialect", "Your first dialect"),
                ("studio", "The studio")]),
+    ("Troubleshooting", [("fix-no-heartbeat-pi", "Pi gets no heartbeat"), ("fix-crc-errors", "CRC errors, dropped messages"),
+                         ("fix-signing", "Signing not working")]),
     ("Guides", [("doctor", "No heartbeat? doctor"), ("validation", "Validation and advice"), ("compatibility", "Compatibility and CI"),
                 ("inspect", "Inspect a link or log"), ("signing", "Signing"), ("commands", "Custom commands"),
                 ("budget", "Link budget"), ("codegen", "Code, docs and bundles")]),
@@ -298,6 +300,20 @@ def docs(out: Path) -> None:
     (dest / "search.js").write_text(SEARCH_JS)
 
 
+SITE_URL = "https://arnavv456.github.io/mavforge/"
+
+
+def sitemap(out: Path) -> None:
+    """sitemap.xml listing every page, so search engines find the docs and tutorials."""
+    pages = sorted(p.relative_to(out).as_posix() for p in out.rglob("*.html") if "studio" not in p.parts)
+    urls = [SITE_URL + ("" if p == "index.html" else p[:-len("index.html")] if p.endswith("/index.html") else p)
+            for p in pages]
+    body = "".join(f"  <url><loc>{u}</loc></url>\n" for u in urls)
+    (out / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n'
+                                     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+                                     f"{body}</urlset>\n")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="_site")
@@ -313,6 +329,7 @@ def main() -> None:
     studio(out / "studio", Path(a.definitions), Path(a.pyodide))
     tutorials(out)
     docs(out)
+    sitemap(out)
     for img in ("qgc-panel.png",):
         shutil.copy(ROOT / "docs" / img, out / img)
     (out / ".nojekyll").write_text("")
