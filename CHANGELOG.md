@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 (2026-12-14)
 
 **New**
 - MAVLink 2 signing. `mavforge signing key` makes a key (random, or from a passphrase the

@@ -15,7 +15,8 @@ drops unsigned frames, frames whose signature does not match its key, and frames
 whose timestamp does not increase for their stream (a replay).
 
 Keys made from a passphrase use SHA-256 of the passphrase, as MAVProxy's
-``signing setup`` does, so the two agree on the key for the same passphrase.
+``signing setup`` does, so the two agree on the key for the same passphrase
+(MAVProxy uses only the first word of what is typed, so use one without spaces).
 """
 
 from __future__ import annotations

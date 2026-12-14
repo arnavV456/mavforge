@@ -285,7 +285,7 @@ def _key_args(s, what: str) -> None:
     g = s.add_mutually_exclusive_group()
     g.add_argument("--key", metavar="HEX", help=f"32-byte signing key as 64 hex digits {what}")
     g.add_argument("--passphrase", metavar="TEXT",
-                   help="make the key from a passphrase (SHA-256, as MAVProxy's `signing setup` does)")
+                   help="make the key from a passphrase (SHA-256, as MAVProxy's `signing setup` does with a one-word passphrase)")
 
 
 def cmd_signing(a):
@@ -660,7 +660,7 @@ def main(argv: list[str] | None = None) -> None:
                        "`mavforge inspect DIALECT SOURCE --key HEX`.")
     ss = s.add_subparsers(dest="action", required=True)
     k = ss.add_parser("key", help="print a new key (random, or from a passphrase)")
-    k.add_argument("--passphrase", metavar="TEXT", help="derive the key from a passphrase, as MAVProxy does")
+    k.add_argument("--passphrase", metavar="TEXT", help="derive the key from a passphrase, as MAVProxy does (MAVProxy uses only the first word)")
     k.add_argument("--json", action="store_true")
     k.set_defaults(fn=cmd_signing)
     k = ss.add_parser("setup", help="print the SETUP_SIGNING frame that gives a vehicle the key",

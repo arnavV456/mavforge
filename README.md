@@ -58,6 +58,7 @@ mavforge serve                   # http://127.0.0.1:8000
 
 New to custom messages? Follow the tutorial:
 [a custom MAVLink message in ArduPilot and Mission Planner](https://arnavv456.github.io/mavforge/tutorials/ardupilot-mission-planner.html).
+Turning on signing? See [MAVLink 2 signing on ArduPilot](https://arnavv456.github.io/mavforge/tutorials/signing-ardupilot.html).
 
 CLI examples:
 
@@ -269,9 +270,9 @@ signing drops unsigned frames, frames signed with another key, and frames whose
 timestamp does not move forward (replays), again without saying why.
 
 ```bash
-mavforge signing key --passphrase "our fleet key"            # the same key MAVProxy's `signing setup` makes
-mavforge signing setup --passphrase "our fleet key" --target-system 1   # SETUP_SIGNING frame (hex); send it over USB
-mavforge inspect my_dialect.xml flight.tlog --passphrase "our fleet key"
+mavforge signing key --passphrase our-fleet-key              # the same key MAVProxy's `signing setup our-fleet-key` makes
+mavforge signing setup --passphrase our-fleet-key --target-system 1   # SETUP_SIGNING frame (hex); send it over USB
+mavforge inspect my_dialect.xml flight.tlog --passphrase our-fleet-key
 mavforge simulate my_dialect.xml MY_MESSAGE --sample --key 9f86d0...   # a signed frame
 ```
 
@@ -297,7 +298,11 @@ and with the wrong key:
 
 The SETUP_SIGNING frame carries the key in clear text, so send it over a link you
 trust. ArduPilot ignores it while armed, and a key of all zeros with timestamp 0
-turns signing off.
+turns signing off. MAVProxy's `signing setup` uses only the first word of a
+passphrase, so use one without spaces if you share keys with MAVProxy.
+
+Step by step on ArduPilot SITL:
+[MAVLink 2 signing on ArduPilot](https://arnavv456.github.io/mavforge/tutorials/signing-ardupilot.html).
 
 ## Custom commands
 
