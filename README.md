@@ -7,7 +7,7 @@
 [![Try it in your browser](https://img.shields.io/badge/try%20it-in%20your%20browser-2ea44f)](https://arnavv456.github.io/mavforge/studio/)
 [![Docs](https://img.shields.io/badge/docs-arnavv456.github.io%2Fmavforge%2Fdocs-blue)](https://arnavv456.github.io/mavforge/docs/)
 
-**Design, validate, simulate and generate custom MAVLink messages: no hand-written XML.**
+**Find out why MAVLink messages are dropped, and design, validate and generate custom messages without hand-written XML.**
 
 ![MAVForge studio](https://raw.githubusercontent.com/arnavV456/mavforge/main/docs/studio.png)
 
@@ -19,6 +19,22 @@ Adding a custom MAVLink message usually means editing XML by hand, checking
 IDs against every dialect you might meet, running `mavgen`, and then wiring the
 result into PX4, MAVSDK and your ground station. MAVForge does all of that
 from one project file, with a web studio and a CLI.
+
+## Message not arriving?
+
+```bash
+pip install mavforge && mavforge fetch-definitions
+mavforge doctor                                   # no heartbeat at all: checks the serial setup, baud rate and both directions
+mavforge inspect my_dialect.xml flight.tlog       # some messages missing: says why each one was dropped
+mavforge inspect my_dialect.xml udpin:0.0.0.0:14550 --show   # the same on a live link
+```
+
+`doctor` names the fix for each problem it finds (UART off, serial console on the port,
+ModemManager, permissions, wrong baud rate, a one-way link). `inspect` explains each
+dropped frame: a CRC_EXTRA that does not match your dialect (and the git commit whose
+definition it does match), a missing include, an unknown ID, a bad signature, damage or
+loss. Guides: [doctor](https://arnavv456.github.io/mavforge/docs/doctor.html),
+[inspect](https://arnavv456.github.io/mavforge/docs/inspect.html).
 
 ## What it does
 
