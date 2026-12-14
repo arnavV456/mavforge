@@ -461,9 +461,16 @@ def cmd_command(a):
 def cmd_doctor(a):
     from .doctor import format_doctor, run_doctor
     bauds = [int(b) for b in a.baud] if a.baud else None
+    if a.can:
+        from .dronecan import doctor_report
+        if not a.json:
+            print("Listening to the CAN bus (listen-only; nothing is sent onto the bus)...", file=sys.stderr)
+        rep = doctor_report(a.can, bitrates=[a.can_bitrate] if a.can_bitrate else None, seconds=a.seconds or 5.0)
+        print(json.dumps(rep, indent=2) if a.json else format_doctor(rep, _c))
+        sys.exit(0 if rep["healthy"] else 1)
     if not a.json:
         print("Checking the link to the flight controller (this changes nothing)...", file=sys.stderr)
-    rep = run_doctor(a.source, bauds=bauds, seconds=a.seconds, probe=not a.no_probe)
+    rep = run_doctor(a.source, bauds=bauds, seconds=a.seconds or 2.0, probe=not a.no_probe)
     if a.json:
         print(json.dumps(rep, indent=2))
     else:
@@ -640,6 +647,7 @@ class _TopParser(argparse.ArgumentParser):
 
 def build_parser() -> argparse.ArgumentParser:
     """The `mavforge` argument parser (also used to generate the CLI reference)."""
+    from .dronecan import SLCAN_BITRATES
     p = _TopParser(prog="mavforge",
                    description="Find out why MAVLink messages are dropped, and design, check and ship\n"
                                "custom MAVLink messages.",
@@ -735,8 +743,14 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("source", nargs="?", help="a serial port (/dev/ttyAMA0, serial:/dev/ttyUSB0:57600, COM3) or a link "
                                              "(udpin:0.0.0.0:14550, tcp:127.0.0.1:5760). Default: every serial port found")
     s.add_argument("--baud", action="append", metavar="N", help="baud rate to try (repeatable; default: the common ones)")
-    s.add_argument("--seconds", type=float, default=2.0, help="how long to listen at each baud rate (default 2)")
+    s.add_argument("--seconds", type=float, help="how long to listen at each baud rate or CAN bitrate "
+                                                 "(default 2; with --can, 5)")
     s.add_argument("--no-probe", action="store_true", help="only check this computer's setup; do not open any port")
+    s.add_argument("--can", metavar="DEVICE", help="instead, listen to a DroneCAN bus through an SLCAN device: a USB-CAN "
+                                                   "adapter or a flight controller in SLCAN mode (/dev/ttyACM0, COM5). "
+                                                   "Lists the nodes, their health and battery readings; prototype")
+    s.add_argument("--can-bitrate", type=int, choices=sorted(SLCAN_BITRATES),
+                   metavar="BPS", help="CAN bitrate (default: try 1000000, 500000, 250000, 125000)")
     s.add_argument("--json", action="store_true")
     s.set_defaults(fn=cmd_doctor)
 

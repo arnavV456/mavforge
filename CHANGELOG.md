@@ -10,6 +10,12 @@
 - `mavforge --help` lists the commands by task, with `doctor` and `inspect` first under
   "Messages not arriving? Start here", followed by examples. The website's CLI reference
   uses the same groups.
+- `mavforge doctor --can DEVICE` (prototype): listens to a DroneCAN bus through an SLCAN
+  adapter or an ArduPilot flight controller in SLCAN mode, in listen-only mode. It lists
+  each node's health, mode, uptime and messages, and battery readings, and reports nodes
+  waiting for a node ID with no allocator, restarts, duplicate node IDs, damaged transfers,
+  a silent bus (with the usual causes) and a port that speaks MAVLink instead. Checked
+  against libcanard's own frames and against ArduCopter and AP_Periph in SITL.
 
 ## 0.5.1 (2026-12-15)
 

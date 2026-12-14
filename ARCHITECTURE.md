@@ -81,6 +81,7 @@ From the bottom up. Each layer imports only from the layers below it.
 |---|---|
 | `inspector.py` | `mavforge inspect`; see [How `inspect` works](#how-inspect-works) |
 | `doctor.py` | `mavforge doctor`; see [How `doctor` works](#how-doctor-works) |
+| `dronecan.py` | `doctor --can`: SLCAN lines, DroneCAN transfer reassembly (libcanard's toggle, CRC and bit-packing rules), NodeStatus and BatteryInfo, and the bus checks |
 
 ### 5. Output
 
@@ -159,6 +160,12 @@ Jetson file trees.
    A reply proves the link works both ways. No reply while heartbeats arrive points to a
    one-way TX/RX wire, or a flight controller that requires signing.
 4. Network sources (`udpin:`, `tcp:`) skip step 1.
+5. **CAN** (`--can`, `dronecan.py`): sends the adapter `C`, `Sn` (bitrate) and `L`
+   (listen-only), never a frame. `BusMonitor` reassembles transfers and keeps per-node
+   NodeStatus history; an uptime that falls back near 0 is a restart, one that jumps back
+   and forth is two nodes with one ID. Anonymous Allocation requests with no Allocation
+   from a node with an ID mean nothing hands out IDs. The SITL test uses
+   `tests/slcan_sitl_bridge.py`, which turns SITL's multicast CAN bus into an SLCAN pty.
 
 It changes nothing on the system; every problem comes with the command or setting that
 fixes it.
@@ -216,7 +223,7 @@ skip without it (see `CONTRIBUTING.md`). The most important groups:
 | `test_hostile.py` | Quotes, comment markers, shell and HTML in every text field, through every generator; each output must still compile, and nothing in it may run |
 | `test_vendor_dialects` | Every kit built for every upstream vendor dialect |
 | `test_limits.py` | Protocol limits exactly at and past the boundary |
-| `test_inspect.py`, `test_doctor.py` | The diagnosis tools on synthetic frames and fake systems |
+| `test_inspect.py`, `test_doctor.py`, `test_dronecan.py` | The diagnosis tools on synthetic frames and fake systems; DroneCAN decoding against frames made by libcanard |
 | `*_sitl.py`, `test_mavsdk_e2e.py` | End to end against ArduPilot SITL, PX4 SITL, a real MAVSDK build (opt-in) |
 
 ## Where to look when something breaks

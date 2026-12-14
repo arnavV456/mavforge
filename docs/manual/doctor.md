@@ -90,6 +90,52 @@ FAIL The flight controller signs its messages and ignored ours
 Heartbeats arrive, but the link does not work both ways yet.
 ```
 
+## DroneCAN bus (`--can`, prototype)
+
+For a DroneCAN power module, GPS or other CAN node, `doctor --can` listens to the bus
+through an SLCAN device: a USB-CAN adapter (CANable, Zubax Babel), or an ArduPilot flight
+controller bridging its CAN port to USB. It opens the bus in listen-only mode and sends
+nothing onto it.
+
+```bash
+mavforge doctor --can /dev/ttyACM0                    # tries 1000, 500, 250 and 125 kbit/s
+mavforge doctor --can COM5 --can-bitrate 1000000 --seconds 10
+```
+
+It lists each node with its health, mode and uptime and what it sends, and each
+BatteryInfo (voltage, current, charge, fault flags). It reports:
+
+| Finding | Usual cause |
+|---|---|
+| No CAN frames | Bitrate, termination (about 60 ohm between CAN_H and CAN_L with power off), node power, wiring, or the flight controller's CAN port not running |
+| The port speaks MAVLink | A flight controller not in SLCAN mode: set `CAN_SLCAN_CPORT = 1` and `CAN_SLCAN_SERNUM = 0` |
+| A node is asking for a node ID and nothing answers | No allocator on the bus: DroneCAN not enabled on the flight controller (`CAN_P1_DRIVER`, `CAN_D1_PROTOCOL`), or give the node a fixed ID |
+| A node restarted while listening | Usually its supply |
+| Two nodes may share a node ID | Two nodes set to the same fixed ID |
+| Health warning, error or critical; not operational | The node's own fault report |
+| Transfers failed their checksum; frames that are not DroneCAN | Lost or damaged frames, or another protocol on the bus |
+
+Example, ArduCopter SITL with an AP_Periph battery monitor (through the test bridge
+described below):
+
+```text
+OK   CAN frames on /dev/pts/2 at 1000 kbit/s
+       1021 frames, 279 DroneCAN transfers.
+OK   Node 10: OK, operational, up 65 s
+       Sends ardupilot.NotifyState (19.7 Hz), safety.ArmingStatus (2.1 Hz), ardupilot.SafetyState
+       (2.1 Hz), message 20013 (1.0 Hz), NodeStatus (1.0 Hz), srv GetNodeInfo (0.2 Hz).
+OK   Node 125: OK, operational, up 15 s
+       Sends power.CircuitStatus (10.2 Hz), power.BatteryInfo (10.2 Hz), ardupilot.BatteryInfoAux
+       (10.2 Hz), NodeStatus (1.0 Hz), srv GetNodeInfo (0.2 Hz).
+OK   Battery 37 from node 125
+       12.60 V, 0.00 A, 100% charge, 15 °C; model org.ardupilot.ap_periph_battmo
+```
+
+The decoder is checked against frames made by libcanard, the library ArduPilot uses, and
+end to end against ArduCopter and AP_Periph in SITL (`tests/test_dronecan_sitl.py`, which
+bridges SITL's simulated CAN bus to an SLCAN pseudo-terminal). It has not yet been run
+with a physical adapter.
+
 ## How it is tested
 
 The computer checks run against simulated Raspberry Pi 4, Raspberry Pi 5 and Jetson

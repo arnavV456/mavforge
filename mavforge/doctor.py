@@ -595,7 +595,12 @@ def format_doctor(rep: dict, color: Callable[[str, str], str] | None = None) -> 
             lines.append("       " + color("ok", "fix: ") + fix[0])
             lines += ["            " + x for x in fix[1:]]
     lines.append("")
-    if rep["healthy"]:
+    if "can" in rep:
+        warned = any(c["status"] == WARN for c in rep["checks"])
+        lines.append(color("error", "The CAN bus needs attention. Fix the FAIL items above, from the top.")
+                     if not rep["healthy"] else color("warning", "DroneCAN traffic arrives; see the warnings above.")
+                     if warned else color("ok", "DroneCAN traffic arrives and no node reports a problem."))
+    elif rep["healthy"]:
         lines.append(color("ok", "The link works in both directions."))
     elif rep["heartbeat"]:
         lines.append(color("warning", "Heartbeats arrive, but the link does not work both ways yet."))
