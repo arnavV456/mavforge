@@ -58,6 +58,9 @@ and as the same studio [in your browser](../studio/), with nothing to install.
 - [Command-line reference](cli.html): every command and option.
 - [Check codes](checks.html): what each validator, CI and inspector code means and how to fix it.
 - [How MAVForge is tested](testing.html): what each output has been checked against.
+- [Architecture](https://github.com/arnavV456/mavforge/blob/main/ARCHITECTURE.md) and
+  [decision records](https://github.com/arnavV456/mavforge/tree/main/docs/decisions):
+  how the code is organised and why.
 
 Something missing or wrong? [Open an issue](https://github.com/arnavV456/mavforge/issues/new/choose)
 or use "Edit this page" at the bottom.

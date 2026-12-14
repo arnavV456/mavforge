@@ -53,6 +53,11 @@ MAVFORGE_HYPOTHESIS=thorough pytest tests/test_property.py tests/test_fuzz.py
 
 ## Making a change
 
+Read [ARCHITECTURE.md](ARCHITECTURE.md) for how the parts fit together, and
+[docs/decisions/](docs/decisions/README.md) for why they are built that way. If a change
+makes a new decision, or reverses one, add a record there in the same pull request.
+
+
 - **Protocol code is checked against the reference implementations.** If you touch
   CRC, layout, encoding or XML, add a test that compares against pymavlink, mavgen or
   the C library (see `tests/test_reference.py`), not only against MAVForge itself.
