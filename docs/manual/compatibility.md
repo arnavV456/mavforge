@@ -90,6 +90,7 @@ jobs:
 | `allow-breaking` | `false` | Report breaking changes as warnings |
 | `sarif-file` | | Also write SARIF, for `github/codeql-action/upload-sarif` |
 | `definitions` | download | An upstream `message_definitions/v1.0` folder |
+| `definitions-ref` | `master` | Branch, tag or commit of mavlink/mavlink to download; pin a commit for repeatable results |
 | `private-definitions` | | Folders of private dialects to check against |
 | `python-version` | `3.12` | Python used to run MAVForge |
 

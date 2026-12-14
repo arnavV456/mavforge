@@ -22,7 +22,17 @@ allocated or reserved. `mavforge fetch-definitions` downloads them from
 [mavlink/mavlink](https://github.com/mavlink/mavlink) into
 `~/.cache/mavforge/message_definitions/v1.0`.
 
-To use another copy (a pinned checkout, or the one inside your autopilot tree), set
+Upstream changes often, so a check can pass one day and fail the next. To get the same
+answer every time, pin a branch, tag or commit of mavlink/mavlink:
+
+```bash
+mavforge fetch-definitions --ref 8cd1fd9bf2d1d4cbe2e8a1db6e4f8062faef7212
+```
+
+`fetch-definitions` records which commit it downloaded, and `mavforge check` prints it
+(`upstream definitions: mavlink/mavlink master @ 8cd1fd9bf2d1`) and adds it to SARIF output.
+
+To use another copy (a checkout, or the one inside your autopilot tree), set
 `MAVFORGE_DEFINITIONS`:
 
 ```bash

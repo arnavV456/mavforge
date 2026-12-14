@@ -23,7 +23,7 @@ from pathlib import Path
 from lxml import etree
 
 from .diff import diff, verdict
-from .registry import Registry
+from .registry import Registry, definitions_source
 from .validate import validate
 from .xmlio import DialectParseError, parse_dialect_string
 
@@ -285,7 +285,7 @@ def summary_markdown(results: list[FileResult]) -> str:
     return "\n".join(text) + "\n"
 
 
-def to_sarif(results: list[FileResult]) -> dict:
+def to_sarif(results: list[FileResult], definitions: dict | None = None) -> dict:
     from . import __version__
     level = {"error": "error", "warning": "warning", "notice": "note"}
     rules: dict[str, dict] = {}
@@ -310,6 +310,7 @@ def to_sarif(results: list[FileResult]) -> dict:
         "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
         "version": "2.1.0",
         "runs": [{
+            **({"properties": {"upstreamDefinitions": definitions}} if definitions else {}),
             "tool": {"driver": {"name": "MAVForge", "version": __version__,
                                 "informationUri": "https://github.com/arnavV456/mavforge",
                                 "rules": list(rules.values())}},
@@ -330,6 +331,7 @@ def run(paths: list[str], registry: Registry | None, against: str | None = None,
         verbose: bool = False) -> tuple[str, int, list[FileResult]]:
     files = expand(paths)
     results = [check_file(p, registry, against, allow_breaking, verbose=verbose) for p in files]
+    source = definitions_source(registry.directory) if registry is not None else None
     if fmt == "github":
         text = format_github(results)
         summary = os.environ.get("GITHUB_STEP_SUMMARY")
@@ -337,11 +339,11 @@ def run(paths: list[str], registry: Registry | None, against: str | None = None,
             with open(summary, "a", encoding="utf-8") as f:
                 f.write(summary_markdown(results))
     elif fmt == "sarif":
-        text = json.dumps(to_sarif(results), indent=2)
+        text = json.dumps(to_sarif(results, source), indent=2)
     elif fmt == "json":
         text = json.dumps([{**asdict(r), "findings": [f.to_dict() for f in r.findings]} for r in results], indent=2)
     else:
         text = format_text(results, color)
     if sarif_path:
-        Path(sarif_path).write_text(json.dumps(to_sarif(results), indent=2))
+        Path(sarif_path).write_text(json.dumps(to_sarif(results, source), indent=2))
     return text, exit_code(results, fail_on), results

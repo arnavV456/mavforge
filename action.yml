@@ -26,6 +26,11 @@ inputs:
   definitions:
     description: Path to an upstream message_definitions/v1.0 folder. Empty = download from mavlink/mavlink.
     default: ""
+  definitions-ref:
+    description: >
+      Branch, tag or full commit id of mavlink/mavlink to download when "definitions"
+      is empty. Pin a commit so the check gives the same answer every day. Default: master.
+    default: ""
   private-definitions:
     description: >
       Folders of private dialects (your own forks or vendor files that are not
@@ -62,6 +67,7 @@ runs:
         INPUT_ALLOW_BREAKING: ${{ inputs.allow-breaking }}
         INPUT_SARIF: ${{ inputs.sarif-file }}
         INPUT_DEFINITIONS: ${{ inputs.definitions }}
+        INPUT_DEFINITIONS_REF: ${{ inputs.definitions-ref }}
         INPUT_PRIVATE_DEFINITIONS: ${{ inputs.private-definitions }}
         PR_BASE: ${{ github.event.pull_request.base.sha }}
         PUSH_BEFORE: ${{ github.event.before }}
@@ -83,7 +89,9 @@ runs:
         [ "$INPUT_ALLOW_BREAKING" = "true" ] && args+=(--allow-breaking)
         [ -n "$INPUT_SARIF" ] && args+=(--sarif "$INPUT_SARIF")
         if [ -n "$INPUT_DEFINITIONS" ]; then args+=(--definitions "$INPUT_DEFINITIONS")
-        else args+=(--fetch-definitions)
+        else
+          args+=(--fetch-definitions)
+          [ -n "$INPUT_DEFINITIONS_REF" ] && args+=(--definitions-ref "$INPUT_DEFINITIONS_REF")
         fi
         read -ra private_dirs <<< "$INPUT_PRIVATE_DEFINITIONS"
         for dir in "${private_dirs[@]}"; do args+=(--private-definitions "$dir"); done

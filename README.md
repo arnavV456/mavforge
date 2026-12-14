@@ -130,6 +130,7 @@ jobs:
       - uses: arnavV456/mavforge@v0.5.0
         with:
           paths: message_definitions
+          # definitions-ref: <commit>   # pin upstream MAVLink for repeatable results
           # private-definitions: company-dialects   # also check against your private dialects
           # allow-breaking: true     # report breaking changes as warnings
           # sarif-file: mavforge.sarif

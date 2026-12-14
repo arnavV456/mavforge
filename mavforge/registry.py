@@ -13,12 +13,14 @@ same name as an upstream one (a fork of ``ardupilotmega.xml``, say) replaces it.
 from __future__ import annotations
 
 import io
+import json
 import os
-import shutil
+import re
 import subprocess
 import tarfile
 import tempfile
 import urllib.request
+from datetime import datetime, timezone
 from functools import cached_property
 from pathlib import Path
 
@@ -26,11 +28,17 @@ from .id_ranges import IdRange, parse_all_xml
 from .model import INCLUDE_RE, Dialect, Enum, Message
 from .xmlio import load_dialect
 
-UPSTREAM_TARBALL = "https://codeload.github.com/mavlink/mavlink/tar.gz/refs/heads/master"
+UPSTREAM_REPO = "mavlink/mavlink"
 UPSTREAM_GIT = "https://github.com/mavlink/mavlink.git"
+DEFAULT_REF = "master"
+# Written next to the downloaded XML: which upstream commit the files came from.
+SOURCE_FILE = ".mavforge-source.json"
 
 # Files that exist for testing or only aggregate other files.
 NON_DIALECTS = {"all.xml", "test.xml", "python_array_test.xml"}
+
+_SHA_RE = re.compile(r"[0-9a-f]{40}")
+_REF_RE = re.compile(r"[A-Za-z0-9._/-]{1,200}")
 
 
 def default_definitions_dir() -> Path:
@@ -45,31 +53,95 @@ def default_private_dirs() -> list[Path]:
     return [Path(x) for x in env.split(os.pathsep) if x.strip()]
 
 
-def fetch_definitions(dest: Path | None = None) -> Path:
-    """Download upstream message_definitions/v1.0/*.xml into ``dest``."""
+def definitions_source(directory: Path | str) -> dict | None:
+    """The upstream repository, ref and commit a definitions directory was fetched from.
+
+    None when the directory was not filled by ``fetch_definitions`` (for example a
+    checkout pointed to with ``MAVFORGE_DEFINITIONS``)."""
+    try:
+        data = json.loads((Path(directory) / SOURCE_FILE).read_text())
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def describe_source(src: dict | None) -> str:
+    """One line for reports, e.g. ``mavlink/mavlink master @ 1a2b3c4d5e6f``."""
+    if not src:
+        return "upstream definitions: source not recorded"
+    commit = src.get("commit")
+    commit = commit[:12] if isinstance(commit, str) and commit else "unknown commit"
+    return f"upstream definitions: {src.get('repository', UPSTREAM_REPO)} {src.get('ref', '?')} @ {commit}"
+
+
+def _download_tarball(ref: str) -> tuple[dict[str, bytes], str | None]:
+    import ssl  # not in Pyodide's default stdlib; only needed here
+    ctx = ssl.create_default_context(cafile=os.environ.get("SSL_CERT_FILE") or None)
+    url = f"https://codeload.github.com/{UPSTREAM_REPO}/tar.gz/{ref}"
+    with urllib.request.urlopen(url, timeout=60, context=ctx) as r:
+        data = r.read()
+    files: dict[str, bytes] = {}
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
+        # GitHub archives carry the commit id in the pax global header.
+        commit = tar.pax_headers.get("comment")
+        for member in tar.getmembers():
+            parts = Path(member.name).parts
+            if (len(parts) == 4 and parts[1:3] == ("message_definitions", "v1.0")
+                    and parts[3].endswith(".xml") and member.isfile()):
+                f = tar.extractfile(member)
+                if f is not None:
+                    files[parts[3]] = f.read()
+    if commit and not _SHA_RE.fullmatch(commit):
+        commit = None
+    return files, commit
+
+
+def _download_git(ref: str) -> tuple[dict[str, bytes], str | None]:
+    # Honours git's own proxy and CA configuration.
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = Path(tmp) / "mavlink"
+        run = lambda *args: subprocess.run(["git", *args], check=True, capture_output=True, text=True)
+        if _SHA_RE.fullmatch(ref):
+            run("init", "-q", str(repo))
+            run("-C", str(repo), "fetch", "-q", "--depth", "1", UPSTREAM_GIT, ref)
+            run("-C", str(repo), "checkout", "-q", "FETCH_HEAD")
+        else:
+            run("clone", "-q", "--depth", "1", "--branch", ref, UPSTREAM_GIT, str(repo))
+        commit = run("-C", str(repo), "rev-parse", "HEAD").stdout.strip()
+        src = repo / "message_definitions" / "v1.0"
+        return {x.name: x.read_bytes() for x in src.glob("*.xml")}, commit
+
+
+def fetch_definitions(dest: Path | None = None, ref: str = DEFAULT_REF) -> Path:
+    """Download upstream message_definitions/v1.0/*.xml into ``dest``.
+
+    ``ref`` is a branch, tag or full commit id of mavlink/mavlink. The commit the files
+    came from is recorded in ``SOURCE_FILE`` so reports can name it."""
+    if not _REF_RE.fullmatch(ref) or ".." in ref or ref.startswith(("/", "-")):
+        raise ValueError(f"not a valid git ref: {ref!r}")
     dest = dest or default_definitions_dir()
     dest.mkdir(parents=True, exist_ok=True)
     try:
-        import ssl  # not in Pyodide's default stdlib; only needed here
-        ctx = ssl.create_default_context(cafile=os.environ.get("SSL_CERT_FILE") or None)
-        with urllib.request.urlopen(UPSTREAM_TARBALL, timeout=60, context=ctx) as r:
-            data = r.read()
-        with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
-            for member in tar.getmembers():
-                parts = Path(member.name).parts
-                if (len(parts) == 4 and parts[1:3] == ("message_definitions", "v1.0")
-                        and parts[3].endswith(".xml") and member.isfile()):
-                    f = tar.extractfile(member)
-                    if f is not None:
-                        (dest / parts[3]).write_bytes(f.read())
+        files, commit = _download_tarball(ref)
+        if not files:
+            raise OSError("no message definitions in the archive")
     except Exception:
-        # Fall back to git (which honours git's own proxy/CA configuration).
-        with tempfile.TemporaryDirectory() as tmp:
-            subprocess.run(["git", "clone", "--depth", "1", UPSTREAM_GIT, tmp + "/mavlink"],
-                           check=True, capture_output=True)
-            src = Path(tmp) / "mavlink" / "message_definitions" / "v1.0"
-            for x in src.glob("*.xml"):
-                shutil.copy(x, dest / x.name)
+        files, commit = _download_git(ref)
+    if not files:
+        raise OSError(f"no message definitions found at {UPSTREAM_REPO}@{ref}")
+    # A directory we filled before: drop files the new ref no longer has.
+    if definitions_source(dest) is not None:
+        for old in dest.glob("*.xml"):
+            if old.name not in files:
+                old.unlink()
+    for name, data in files.items():
+        (dest / name).write_bytes(data)
+    (dest / SOURCE_FILE).write_text(json.dumps({
+        "repository": UPSTREAM_REPO,
+        "ref": ref,
+        "commit": commit,
+        "fetched": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    }, indent=2) + "\n")
     return dest
 
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+**New**
+- Pin the upstream definitions. `mavforge fetch-definitions --ref` takes a branch, tag or
+  commit of mavlink/mavlink, and `check --fetch-definitions --definitions-ref` (the
+  Action's `definitions-ref` input) does the same in CI, so a check gives the same answer
+  every day. The commit the files came from is recorded next to them; `mavforge check`
+  prints it and SARIF output carries it. Fetching into a folder filled before removes files
+  the new ref no longer has.
+
 ## 0.5.0 (2026-12-15)
 
 **New**

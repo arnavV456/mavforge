@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -12,7 +13,8 @@ from . import __version__
 from .codec import DecodeError, EncodeError, decode, encode, sample_values
 from .crc import crc_extra
 from .model import Dialect, Field, Message
-from .registry import Registry, default_definitions_dir, fetch_definitions
+from .registry import (Registry, default_definitions_dir, definitions_source, describe_source,
+                       fetch_definitions)
 from .validate import suggest_ids, summary, validate
 from .wire import layout, payload_length
 from .xmlio import DialectParseError, load_dialect, save_dialect, to_xml
@@ -71,9 +73,13 @@ def _parse_value(text: str):
 
 def cmd_fetch(a):
     dest = Path(a.dest) if a.dest else default_definitions_dir()
-    print(f"Downloading MAVLink definitions to {dest} ...")
-    fetch_definitions(dest)
+    print(f"Downloading MAVLink definitions ({a.ref}) to {dest} ...")
+    try:
+        fetch_definitions(dest, ref=a.ref)
+    except (ValueError, OSError, subprocess.CalledProcessError) as e:
+        sys.exit(f"error: could not fetch {a.ref}: {e}")
     print(f"{len(list(dest.glob('*.xml')))} files installed.")
+    print(describe_source(definitions_source(dest)))
 
 
 def cmd_new(a):
@@ -107,8 +113,12 @@ def cmd_validate(a):
 def cmd_check(a):
     from . import check
     registry = _registry(a)
-    if a.fetch_definitions and not registry.available:
-        fetch_definitions(registry.directory)
+    if a.fetch_definitions:
+        src = definitions_source(registry.directory)
+        stale = a.definitions_ref and (src or {}).get("ref") != a.definitions_ref
+        if not registry.available or stale:
+            fetch_definitions(registry.directory, ref=a.definitions_ref or "master")
+            registry = _registry(a)
     fmt = a.format
     if fmt == "auto":
         fmt = "github" if os.environ.get("GITHUB_ACTIONS") == "true" else "text"
@@ -121,6 +131,8 @@ def cmd_check(a):
         n = {s: sum(f.severity == s for r in checked for f in r.findings) for s in check.SEVERITIES}
         print(f"{len(checked)} dialect file(s): {n['error']} error(s), {n['warning']} warning(s), "
               f"{n['notice']} notice(s)" + ("" if checked else " - no MAVLink XML found"))
+        if registry.available:
+            print(describe_source(definitions_source(registry.directory)))
     sys.exit(code)
 
 
@@ -597,6 +609,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("fetch-definitions", help="download upstream MAVLink XML (common.xml, ...)")
     s.add_argument("--dest")
+    s.add_argument("--ref", default="master",
+                   help="branch, tag or full commit id of mavlink/mavlink to fetch (default: master); "
+                        "pin a commit so checks give the same answer every day")
     s.set_defaults(fn=cmd_fetch)
 
     s = sub.add_parser("new", help="scaffold a dialect with one message")
@@ -620,6 +635,9 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--sarif", metavar="FILE", help="also write SARIF to FILE")
     s.add_argument("--definitions", metavar="DIR", help="upstream message_definitions/v1.0 directory")
     s.add_argument("--fetch-definitions", action="store_true", help="download upstream definitions if missing")
+    s.add_argument("--definitions-ref", default="",
+                   help="with --fetch-definitions: the mavlink/mavlink branch, tag or commit to use "
+                        "(re-downloads if the cached copy came from another ref)")
     _private_arg(s)
     s.add_argument("-v", "--verbose", action="store_true", help="include informational notes from the validator")
     s.set_defaults(fn=cmd_check)
