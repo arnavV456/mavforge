@@ -50,7 +50,9 @@ standard message could carry your data instead (see [Validation and advice](vali
 The rest of this page uses the example dialect in the repository,
 [`examples/drone_health.xml`](https://github.com/arnavV456/mavforge/blob/main/examples/drone_health.xml):
 one message, `DRONE_HEALTH`, with floats, a `uint8_t`, an enum, a `char[16]` and one
-extension field.
+extension field. Installed with pip rather than cloned? From version 0.6,
+`mavforge new --example` writes the same file to `examples/drone_health.xml`; with 0.5,
+download it from the link above.
 
 ```console
 $ mavforge info examples/drone_health.xml
