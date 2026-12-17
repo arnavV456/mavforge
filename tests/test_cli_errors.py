@@ -95,3 +95,16 @@ def test_inspect_missing_windows_path(tmp_path):
     with pytest.raises(SystemExit) as e:
         cli.main(["inspect", str(d), r"C:\logs\nope\flight.tlog"])
     assert "no such file" in str(e.value.code)
+
+
+def test_files_written_as_utf8_with_lf(tmp_path):
+    """On Windows, text mode would write cp1252 and CRLF: the docs would fail on non-Latin text
+    and the kits' bash setup scripts would not run ("/bin/bash^M")."""
+    d = tmp_path / "uni.xml"
+    d.write_text('<?xml version="1.0"?><mavlink><messages><message id="43000" name="UNI">'
+                 '<description>Temperature 温度 in °C</description>'
+                 '<field type="uint8_t" name="a">温度</field></message></messages></mavlink>', encoding="utf-8")
+    cli.main(["docs", str(d), "-o", str(tmp_path / "docs")])
+    assert "温度" in (tmp_path / "docs" / "uni.md").read_text(encoding="utf-8")
+    cli.main(["ardupilot", str(d), "-o", str(tmp_path / "ap")])
+    assert b"\r\n" not in (tmp_path / "ap" / "setup_ardupilot.sh").read_bytes()

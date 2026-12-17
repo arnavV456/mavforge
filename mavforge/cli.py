@@ -436,7 +436,7 @@ def cmd_budget(a):
             rates = parse_rates(a.rate or [])
             if a.plan:
                 try:
-                    data = json.loads(Path(a.plan).read_text())
+                    data = json.loads(Path(a.plan).read_text(encoding="utf-8"))
                 except (OSError, ValueError) as e:
                     sys.exit(f"error: {a.plan}: {e}")
                 if not isinstance(data, dict) or not all(isinstance(v, (int, float)) for v in data.values()):
@@ -558,8 +558,8 @@ def cmd_docs(a):
     d = _load_valid(a.file)
     out = Path(a.output)
     out.mkdir(parents=True, exist_ok=True)
-    (out / f"{d.name}.md").write_text(docs.to_markdown(d))
-    (out / f"{d.name}.html").write_text(docs.to_html(d))
+    (out / f"{d.name}.md").write_text(docs.to_markdown(d), encoding="utf-8")
+    (out / f"{d.name}.html").write_text(docs.to_html(d), encoding="utf-8")
     print(f"Wrote {out / (d.name + '.md')} and {out / (d.name + '.html')}")
 
 
@@ -589,7 +589,7 @@ def _write_kit(files: dict[str, str], out: Path):
     for p, text in files.items():
         dst = out / p
         dst.parent.mkdir(parents=True, exist_ok=True)
-        dst.write_text(text)
+        dst.write_text(text, encoding="utf-8", newline="\n")  # LF even on Windows: the kits hold bash scripts
         print(f"  {dst}")
 
 
@@ -961,6 +961,14 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> None:
+    # Output redirected to a file on Windows uses the ANSI code page; a dialect's text can hold
+    # characters it lacks. Print those as "?" rather than fail half way through a report.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(errors="replace")
+            except (ValueError, OSError):
+                pass
     a = build_parser().parse_args(argv)
     a.fn(a)
 

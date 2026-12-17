@@ -28,6 +28,11 @@
   (`examples/drone_health.xml`), so its commands work after `pip install`.
 
 **Fixed**
+- Windows: `mavforge docs` and the kit commands wrote files in the ANSI code page, so a
+  dialect with non-Latin text failed, and wrote CRLF line endings, so the kits' bash setup
+  scripts failed on Linux (`/bin/bash^M`). They now write UTF-8 with LF. A report redirected
+  to a file prints characters the code page lacks as `?` instead of failing. A missing log
+  given as `C:\...` is reported as a missing file. CI now runs the tests on Windows and macOS.
 - The studio's starting example used message id 42000, which icarous.xml uses, so a new
   visitor's first screen showed a warning. It now uses 43100, like `examples/drone_health.xml`.
 - `mavforge inspect` on a long log used about ten times the file's size in memory (580 MB
