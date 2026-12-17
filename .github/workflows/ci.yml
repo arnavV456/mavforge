@@ -25,6 +25,22 @@ jobs:
       - run: sudo apt-get update -q && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q tshark lua5.4 nlohmann-json3-dev
       - run: python -m pytest -q
 
+  other-os:
+    # Most Mission Planner users are on Windows. Tests that need Linux tools skip themselves.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python -m pip install -e ".[dev,web]"
+      - run: mavforge fetch-definitions
+      - run: python -m pytest -q -p no:cacheprovider
+
   lowest-deps:
     # The oldest versions pyproject.toml allows, on the oldest Python.
     runs-on: ubuntu-24.04
