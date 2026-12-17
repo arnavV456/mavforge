@@ -47,7 +47,7 @@ mavforge = "mavforge.cli:main"
 include = ["mavforge*"]
 
 [tool.setuptools.package-data]
-mavforge = ["web/*"]
+mavforge = ["web/*", "data/*.xml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

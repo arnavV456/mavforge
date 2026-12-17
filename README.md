@@ -81,9 +81,10 @@ New to custom messages? Follow the tutorial:
 [a custom MAVLink message in ArduPilot and Mission Planner](https://arnavv456.github.io/mavforge/tutorials/ardupilot-mission-planner.html).
 Turning on signing? See [MAVLink 2 signing on ArduPilot](https://arnavv456.github.io/mavforge/tutorials/signing-ardupilot.html).
 
-CLI examples:
+CLI examples (installed with pip? `mavforge new --example` writes `examples/drone_health.xml` first):
 
 ```bash
+mavforge new --example                               # the example dialect used below
 mavforge new my_payload --message GAS_SENSOR         # scaffold, picks a free id
 mavforge validate examples/drone_health.xml -v       # exit 1 on errors (CI-friendly)
 mavforge info examples/drone_health.xml              # CRC_EXTRA and wire layout

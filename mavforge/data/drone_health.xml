@@ -1,0 +1,33 @@
+<?xml version="1.0"?>
+<mavlink>
+  <include>common.xml</include>
+  <version>3</version>
+  <dialect>0</dialect>
+  <enums>
+    <enum name="HEALTH_STATE">
+      <description>Overall health classification.</description>
+      <entry value="0" name="HEALTH_STATE_OK">
+        <description>All subsystems nominal.</description>
+      </entry>
+      <entry value="1" name="HEALTH_STATE_DEGRADED">
+        <description>One or more subsystems degraded.</description>
+      </entry>
+      <entry value="2" name="HEALTH_STATE_CRITICAL">
+        <description>Land as soon as possible.</description>
+      </entry>
+    </enum>
+  </enums>
+  <messages>
+    <message id="43100" name="DRONE_HEALTH">
+      <description>Onboard health summary from the companion computer.</description>
+      <field type="uint8_t" name="cpu_load" units="%">Companion CPU load.</field>
+      <field type="float" name="battery_health" units="%">Estimated battery state of health.</field>
+      <field type="float" name="motor_temp" units="degC">Hottest motor temperature.</field>
+      <field type="float" name="vibration" units="m/s/s">Vibration level (RMS acceleration).</field>
+      <field type="uint8_t" name="state" enum="HEALTH_STATE">Overall health state.</field>
+      <field type="char[16]" name="note">Free-text status note.</field>
+      <extensions/>
+      <field type="uint16_t" name="flight_count">Number of flights on this airframe.</field>
+    </message>
+  </messages>
+</mavlink>

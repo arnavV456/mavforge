@@ -83,6 +83,16 @@ def cmd_fetch(a):
 
 
 def cmd_new(a):
+    if a.example:
+        out = Path(a.output or "examples/drone_health.xml")
+        if out.exists() and not a.force:
+            sys.exit(f"error: {out} already exists; use --force to overwrite it, or -o to write somewhere else")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes((Path(__file__).parent / "data" / "drone_health.xml").read_bytes())
+        print(f"Wrote the example dialect to {out} (message DRONE_HEALTH). Try: mavforge info {out}")
+        return
+    if not a.name:
+        sys.exit("error: give the dialect a name (mavforge new my_dialect), or use --example")
     d = Dialect(name=a.name, includes=[] if a.no_include else [a.include], version=3, dialect=0)
     reg = Registry()
     mid = a.id if a.id is not None else (suggest_ids(d, reg, count=1) or [43000])[0]
@@ -688,7 +698,9 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=cmd_fetch)
 
     s = sub.add_parser("new", help="scaffold a dialect with one message")
-    s.add_argument("name"); s.add_argument("--message", default="MY_MESSAGE"); s.add_argument("--id", type=int)
+    s.add_argument("name", nargs="?"); s.add_argument("--message", default="MY_MESSAGE"); s.add_argument("--id", type=int)
+    s.add_argument("--example", action="store_true",
+                   help="write the example dialect used in the README to examples/drone_health.xml")
     s.add_argument("--include", default="common.xml"); s.add_argument("--no-include", action="store_true")
     s.add_argument("-o", "--output"); s.add_argument("--force", action="store_true", help="overwrite an existing file")
     s.set_defaults(fn=cmd_new)

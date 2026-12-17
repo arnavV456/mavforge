@@ -68,3 +68,13 @@ def test_doctor_port_that_does_not_exist(tmp_path):
     titles = [c["title"] for c in rep["checks"]]
     assert "/dev/ttyACM7 does not exist" in titles
     assert not any(t.startswith("No permission") for t in titles)
+
+
+def test_new_example_matches_repo_example(tmp_path, monkeypatch):
+    from pathlib import Path
+    monkeypatch.chdir(tmp_path)
+    cli.main(["new", "--example"])
+    repo = Path(__file__).parent.parent / "examples" / "drone_health.xml"
+    assert (tmp_path / "examples" / "drone_health.xml").read_bytes() == repo.read_bytes()
+    with pytest.raises(SystemExit):
+        cli.main(["new", "--example"])

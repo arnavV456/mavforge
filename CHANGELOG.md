@@ -20,6 +20,9 @@
   would drop it, and the CRC_EXTRA the sender's checksum fits (from that one frame), or
   that no CRC_EXTRA fits, so the frame is damaged. The JSON gains `sender_crc_extra`.
 
+- `mavforge new --example` writes the example dialect the README uses
+  (`examples/drone_health.xml`), so its commands work after `pip install`.
+
 **Fixed**
 - `mavforge new` no longer overwrites an existing file; `--force` does.
 - `mavforge doctor /dev/ttyACM1` on a port that does not exist said "No permission to open";
