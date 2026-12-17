@@ -81,6 +81,7 @@ From the bottom up. Each layer imports only from the layers below it.
 |---|---|
 | `inspector.py` | `mavforge inspect`; see [How `inspect` works](#how-inspect-works) |
 | `doctor.py` | `mavforge doctor`; see [How `doctor` works](#how-doctor-works) |
+| `demo.py` | `mavforge demo` and the studio's **Try a demo log**: a deterministic made-up `.tlog` (HEARTBEAT and ATTITUDE from a flight controller, DRONE_HEALTH from a companion computer built from an older definition, a few lost frames) run through the real inspector with the packaged example dialect `data/drone_health.xml` (a copy of `examples/drone_health.xml`; `test_new_example_matches_repo_example` keeps them equal) |
 | `dronecan.py` | `doctor --can`: SLCAN lines, DroneCAN transfer reassembly (libcanard's toggle, CRC and bit-packing rules), NodeStatus and BatteryInfo, and the bus checks |
 
 ### 5. Output
@@ -117,7 +118,9 @@ Input: a dialect, and a `.tlog`, a raw capture, or a live link (`udpin:`, `udpou
    accepts a frame with a bad checksum, it checks whether a valid frame is hidden inside
    it, so one corrupt byte does not cost the frames after it. A `.tlog` is a sequence of
    8-byte big-endian microsecond timestamps, each followed by a frame; `detect_file_kind`
-   tells a tlog from a raw capture.
+   tells a tlog from a raw capture. Frames are handed to the inspector as they are parsed
+   (`_iter_tlog`, `FrameReader.feed`), so memory stays near the file's size whatever its
+   length; `read_file` still returns a list for callers that want one.
 2. **Known messages** (`Inspector.__init__`). The dialect's own messages, then its
    includes' (through the registry), each with its CRC_EXTRA. Separately, every upstream
    dialect's definitions by ID, to name messages the dialect does not include.
@@ -191,7 +194,7 @@ against the built site before it is deployed.
 
 | Workflow | When | What |
 |---|---|---|
-| `ci.yml` | push to main, pull requests | Tests on Python 3.10 and 3.13 (with tshark, Lua 5.4, nlohmann-json installed so those tests run); the Mission Planner job builds Mission Planner's real MAVLink library and checks the plugin against it; `dialect-check` runs this repository's own Action on `examples/`; `lowest-deps` runs the suite on Python 3.10 with the oldest allowed pymavlink, lxml and pyserial. Also runs weekly (Monday 04:00 UTC) and by hand. Outside pull requests, `pymavlink-master` runs the suite on pymavlink's development branch |
+| `ci.yml` | push to main, pull requests | Tests on Python 3.10 and 3.13 (with tshark, Lua 5.4, nlohmann-json installed so those tests run); the Mission Planner job builds Mission Planner's real MAVLink library and checks the plugin against it; `dialect-check` runs this repository's own Action on `examples/`; `lowest-deps` runs the suite on Python 3.10 with the oldest allowed pymavlink, lxml and pyserial; `other-os` runs it on Windows and macOS (tests that need Linux tools, a pseudo-terminal or bash skip themselves there). Also runs weekly (Monday 04:00 UTC) and by hand. Outside pull requests, `pymavlink-master` runs the suite on pymavlink's development branch |
 | `px4-sitl.yml` | PX4 kit changes, weekly (Monday 03:00 UTC) against PX4 main, by hand | Applies the kit to PX4 in PX4's dev container, builds SITL, and checks both directions field by field. A skipped test counts as a failure |
 | `pages.yml` | push to main | Builds and smoke-tests the site, then deploys to GitHub Pages |
 | `release.yml` | a `v*` tag (including one made by creating a release) | Checks the tag matches `pyproject.toml`, builds and `twine check`s, uploads files to the GitHub release, and publishes to PyPI by trusted publishing when the repository variable `PUBLISH_TO_PYPI` is `true` |
