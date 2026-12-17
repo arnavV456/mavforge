@@ -321,7 +321,8 @@ def page_url(rel: str) -> str:
 
 def sitemap(out: Path) -> None:
     """sitemap.xml listing every page, so search engines find the docs and tutorials."""
-    pages = sorted(p.relative_to(out).as_posix() for p in out.rglob("*.html") if "studio" not in p.parts and not p.name.startswith("google"))
+    pages = sorted(p.relative_to(out).as_posix() for p in out.rglob("*.html")
+                   if not p.name.startswith("google") and "pyodide" not in p.parts)
     urls = [page_url(p) for p in pages]
     body = "".join(f"  <url><loc>{u}</loc></url>\n" for u in urls)
     (out / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n'
