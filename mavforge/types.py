@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 
 # type name -> (struct format char, size in bytes, min, max)
 PRIMITIVES: dict[str, tuple[str, int, float, float]] = {
@@ -68,6 +69,7 @@ class TypeError_(ValueError):
     pass
 
 
+@lru_cache(maxsize=4096)
 def parse_type(text: str) -> FieldType:
     """Parse ``"float"`` or ``"char[16]"`` into a :class:`FieldType`.
 

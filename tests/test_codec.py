@@ -60,3 +60,15 @@ def test_segments_cover_frame(example):
     fr = encode(m, sample_values(m))
     covered = sorted(i for s in fr.segments for i in range(s.start, s.end))
     assert covered == list(range(len(fr.data)))
+
+
+def test_decode_follows_an_edited_message():
+    """The unpack layout is cached; editing a message (as the studio does) must not reuse it."""
+    from mavforge.codec import decode, encode
+    from mavforge.model import Field, Message
+    m = Message(43000, "EDIT_ME", "", [Field("a", "uint8_t"), Field("b", "uint16_t")])
+    f = encode(m, {"a": 1, "b": 2})
+    assert decode(f.data, {m.id: m})["fields"] == {"a": 1, "b": 2}
+    m.fields[1].type = "uint32_t"
+    f = encode(m, {"a": 1, "b": 70000})
+    assert decode(f.data, {m.id: m})["fields"] == {"a": 1, "b": 70000}

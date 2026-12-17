@@ -32,7 +32,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator
 
-from .codec import STX_V1, STX_V2, _unpack_payload
+from .codec import STX_V1, STX_V2, _unpack_payload, _unpacker
 from .crc import X25, crc_extra
 from .model import Dialect, Message
 from .registry import Registry
@@ -615,13 +615,13 @@ class Inspector:
             msg = self.messages[fr.msgid][0]
             if fr.version == 1 and fr.length != payload_length(msg, include_extensions=False):
                 return None
-            vals = _unpack_payload(msg, fr.payload[: payload_length(msg)])
+            vals = _unpack_payload(msg, fr.payload[: _unpacker(msg)[0]])
             st.last_fields = vals
             return {"name": msg.name, "msgid": fr.msgid, "sysid": fr.sysid, "compid": fr.compid,
                     "t": fr.t, "fields": vals}
         msg = self.messages[fr.msgid][0]
         if self._trimmed(fr, st, [("", msg, cx)]):
-            vals = _unpack_payload(msg, fr.payload[: payload_length(msg)])
+            vals = _unpack_payload(msg, fr.payload[: _unpacker(msg)[0]])
             return {"name": msg.name, "msgid": fr.msgid, "sysid": fr.sysid, "compid": fr.compid,
                     "t": fr.t, "fields": vals}
         ex = fr.matching_extras()

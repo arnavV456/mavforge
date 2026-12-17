@@ -152,21 +152,46 @@ class DecodeError(ValueError):
     pass
 
 
+def _unpacker(msg: Message) -> tuple[int, list[tuple[str, int, int, str, str | None]], list[str]]:
+    """(full payload length, [(name, offset, end, kind, struct format)], declaration order) for msg.
+
+    Cached on the fields' names, types and extension flags, so an edited message gets a new one."""
+    key = (msg.name, tuple((f.name, f.type, f.extension) for f in msg.fields))
+    hit = _UNPACKERS.get(key)
+    if hit is None:
+        slots = []
+        for slot in layout(msg):
+            ft = slot.field.ftype
+            if ft.base == "char":
+                slots.append((slot.field.name, slot.offset, slot.offset + slot.size, "char", None))
+            elif ft.array_length:
+                slots.append((slot.field.name, slot.offset, slot.offset + slot.size, "array",
+                              "<%d%s" % (ft.array_length, ft.struct_char)))
+            else:
+                slots.append((slot.field.name, slot.offset, slot.offset + slot.size, "scalar", "<" + ft.struct_char))
+        hit = (sum(f.ftype.wire_size for f in msg.fields), slots, [f.name for f in msg.fields])
+        if len(_UNPACKERS) > 4096:
+            _UNPACKERS.clear()
+        _UNPACKERS[key] = hit
+    return hit
+
+
+_UNPACKERS: dict = {}
+
+
 def _unpack_payload(msg: Message, payload: bytes) -> dict[str, Any]:
-    full = sum(f.ftype.wire_size for f in msg.fields)
+    full, slots, order = _unpacker(msg)
     payload = payload.ljust(full, b"\0")  # undo v2 zero truncation
     out: dict[str, Any] = {}
-    for slot in layout(msg):
-        f, ft = slot.field, slot.field.ftype
-        chunk = payload[slot.offset: slot.offset + slot.size]
-        if ft.base == "char":
-            out[f.name] = chunk.split(b"\0", 1)[0].decode("utf-8", "replace")
-        elif ft.array_length:
-            out[f.name] = list(struct.unpack("<%d%s" % (ft.array_length, ft.struct_char), chunk))
+    for name, s, e, kind, fmt in slots:
+        if kind == "char":
+            out[name] = payload[s:e].split(b"\0", 1)[0].decode("utf-8", "replace")
+        elif kind == "array":
+            out[name] = list(struct.unpack_from(fmt, payload, s))
         else:
-            out[f.name] = struct.unpack("<" + ft.struct_char, chunk)[0]
+            out[name] = struct.unpack_from(fmt, payload, s)[0]
     # Report in declaration order, which is what users think in.
-    return {f.name: out[f.name] for f in msg.fields}
+    return {n: out[n] for n in order}
 
 
 def decode(data: bytes, messages: dict[int, Message]) -> dict[str, Any]:
