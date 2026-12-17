@@ -3,7 +3,7 @@
 Date: 2026-12-17 · Status: accepted
 
 **Context.** Most Mission Planner users are on Windows, but CI ran only on Linux. The
-first Windows run found real faults: a missing log given as `C:\\...` was taken for a
+first Windows run found real faults: a missing log given as `C:\...` was taken for a
 link URL (the drive letter's colon), `docs` and the kit commands wrote files in the ANSI
 code page (a dialect with non-Latin text failed) and with CRLF line endings (the kits'
 bash setup scripts then fail on Linux with `/bin/bash^M`), and mavgen's C++11 headers do
