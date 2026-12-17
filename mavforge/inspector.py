@@ -416,7 +416,13 @@ class Link:
                 import serial  # pyserial
             except ImportError:
                 raise InspectError("reading a serial port needs pyserial: pip install pyserial")
-            self.serial = serial.Serial(dev, int(baud), timeout=0.2)
+            try:
+                self.serial = serial.Serial(dev, int(baud), timeout=0.2)
+            except (serial.SerialException, OSError) as e:
+                why = "it does not exist" if isinstance(e.__context__ or e, FileNotFoundError) or "No such file" in str(e) \
+                    else str(e)
+                raise InspectError(f"cannot open {dev}: {why}. `mavforge doctor` lists the serial ports and "
+                                   "checks permissions and what else holds the port")
             self.kind = "serial"
         else:
             raise InspectError(f"don't know how to open {url!r} (use udpin:, udpout:, tcp:, tcpin: or serial:)")

@@ -78,3 +78,12 @@ def test_new_example_matches_repo_example(tmp_path, monkeypatch):
     assert (tmp_path / "examples" / "drone_health.xml").read_bytes() == repo.read_bytes()
     with pytest.raises(SystemExit):
         cli.main(["new", "--example"])
+
+
+@pytest.mark.parametrize("dev", ["/dev/ttyNOPE_MF", "COM99"])
+def test_inspect_bare_device_is_not_a_missing_file(tmp_path, dev):
+    d = tmp_path / "d.xml"
+    cli.main(["new", "d", "--no-include", "-o", str(d)])
+    with pytest.raises(SystemExit) as e:
+        cli.main(["inspect", str(d), dev, "--duration", "0.1"])
+    assert "no such file" not in str(e.value.code)

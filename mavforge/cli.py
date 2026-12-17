@@ -261,7 +261,8 @@ def cmd_inspect(a):
             print(format_decoded(dec), flush=True)
 
     is_file = Path(a.source).is_file()
-    if not is_file and ":" not in a.source:
+    is_device = a.source.startswith("/dev/") or a.source.upper().startswith("COM") and a.source[3:].isdigit()
+    if not is_file and not is_device and ":" not in a.source:
         sys.exit(f"error: no such file: {a.source}  (for a live link use udpin:, udpout:, tcp:, tcpin: or serial:)")
     try:
         if is_file:

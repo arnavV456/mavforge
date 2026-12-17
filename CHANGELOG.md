@@ -34,7 +34,8 @@
 - `mavforge doctor /dev/ttyACM1` on a port that does not exist said "No permission to open";
   it now says the device does not exist and how to list the ports.
 - `mavforge inspect` on a log file that does not exist said it didn't know how to open it;
-  it now says there is no such file.
+  it now says there is no such file. A serial port that cannot be opened now says why and
+  points to `mavforge doctor`.
 
 ## 0.5.1 (2026-12-15)
 
