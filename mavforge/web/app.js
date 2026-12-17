@@ -17,7 +17,7 @@ const EXAMPLE = {
     ],
   }],
   messages: [{
-    id: 42000, name: "DRONE_HEALTH", description: "Onboard health summary from the companion computer.",
+    id: 43100, name: "DRONE_HEALTH", description: "Onboard health summary from the companion computer.",
     fields: [
       { name: "cpu_load", type: "uint8_t", units: "%", description: "Companion CPU load." },
       { name: "battery_health", type: "float", units: "%", description: "Estimated battery state of health." },

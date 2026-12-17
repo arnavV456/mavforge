@@ -24,6 +24,8 @@
   (`examples/drone_health.xml`), so its commands work after `pip install`.
 
 **Fixed**
+- The studio's starting example used message id 42000, which icarous.xml uses, so a new
+  visitor's first screen showed a warning. It now uses 43100, like `examples/drone_health.xml`.
 - `mavforge inspect` on a long log used about ten times the file's size in memory (580 MB
   for a 54 MB, 1.1 million-frame .tlog); frames now go to the report as they are read
   (84 MB for the same log), and decoding is about three times faster (14.4 s to 4.9 s on it).
