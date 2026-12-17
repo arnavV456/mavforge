@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 (2026-12-17)
 
 **New**
 - `mavforge demo`: see what `inspect` finds without hardware. It builds a short made-up
