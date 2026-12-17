@@ -3,6 +3,7 @@
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -105,6 +106,7 @@ def test_example_script_is_valid_lua(tmp_path):
     assert r.returncode == 0, r.stderr
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="bash scripts for Linux; bash on Windows runners is WSL")
 def test_setup_script(tmp_path):
     d = dialect()
     kit = tmp_path / "kit"

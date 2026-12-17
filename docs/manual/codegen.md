@@ -14,10 +14,10 @@ calls `sys.exit()`; MAVForge catches that and reports the error instead of exiti
 Validate first: the `TEXT_*` checks catch descriptions that would make mavgen write
 broken source.
 
-On macOS the C++11 headers mavgen writes do not compile as they are: `msgmap.hpp` calls
-`htole16`, `htole32` and `htole64` from Linux's `<endian.h>`, which macOS does not have
-(seen with Apple clang on GitHub's macos-15 runner). Linux and the C headers are not
-affected.
+The C++11 headers mavgen writes compile on Linux only: `msgmap.hpp` includes Linux's
+`<endian.h>` and calls `htole16`, `htole32` and `htole64`, which macOS (Apple clang) and
+Windows (MinGW g++) do not have; seen on GitHub's macos-15 and windows-2025 runners. The
+C headers are not affected.
 
 Rust is not a mavgen target; [rust-mavlink](https://github.com/mavlink/rust-mavlink)
 reads the dialect XML directly.

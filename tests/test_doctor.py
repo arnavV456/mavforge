@@ -57,6 +57,7 @@ def titles(rep):
     return [(c["status"], c["title"]) for c in rep["checks"]]
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="fakes /dev/serial/by-id symlinks; Linux checks only")
 def test_pi4_common_mistakes(tmp_path):
     r = make_root(tmp_path, "Raspberry Pi 4 Model B Rev 1.4", config="[all]\n# enable_uart=1\n",
                   cmdline="console=serial0,115200 console=tty1 root=PARTUUID=1 rootwait",

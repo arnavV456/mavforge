@@ -11,6 +11,10 @@ mavforge inspect my_dialect.xml udpin:0.0.0.0:14550 --show          # live; also
 mavforge inspect my_dialect.xml tcp:127.0.0.1:5760 --heartbeat --duration 30 --record sitl.tlog
 ```
 
+No log at hand? `mavforge demo` (from version 0.6) builds a short made-up log, in which a
+companion computer's sender is one field rename behind the dialect, and shows the report
+below for it. `mavforge demo --save demo.tlog` keeps the log to try the commands above on.
+
 ```
 flight.tlog (tlog): 442 frames, 14.9 s
 Dialect: mf_test (with common.xml, standard.xml, minimal.xml)

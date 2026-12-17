@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from mavforge import check
+from mavforge.check import _esc_prop
 from mavforge.cli import main
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -49,7 +50,7 @@ def test_breaking_change_annotated_on_its_line(repo, registry):
     text, code, results = check.run([str(f)], registry, against="HEAD", fmt="github")
     assert code == 1
     line = next(i for i, l in enumerate(f.read_text().splitlines(), 1) if "motor_temperature" in l)
-    assert f"::error file={f.as_posix()},line={line},title=COMPAT_FIELD_RENAMED::" in text
+    assert f"::error file={_esc_prop(f.as_posix())},line={line},title=COMPAT_FIELD_RENAMED::" in text
     assert "VERSION_NOT_BUMPED" in text
     # --allow-breaking downgrades to warnings
     _, code, _ = check.run([str(f)], registry, against="HEAD", allow_breaking=True)

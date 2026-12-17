@@ -241,6 +241,32 @@ def cmd_decode(a):
               file=sys.stderr)
 
 
+def cmd_demo(a):
+    from .demo import NEW_NAME, OLD_NAME, SECONDS, build_log, example_dialect_text
+    from .inspector import Inspector, format_report, inspect_bytes
+    from .xmlio import parse_dialect_string
+    d = parse_dialect_string(example_dialect_text(), "drone_health")
+    log = build_log()
+    print(_c("dim", f"A made-up {SECONDS} s telemetry log, built in memory: a flight controller (1/1) and a "
+             f"companion computer (1/191)\nwhose DRONE_HEALTH sender was built from an older definition "
+             f"(field '{OLD_NAME}', since renamed '{NEW_NAME}').\n"
+             f"Inspected with the example dialect (mavforge new --example writes it):\n"))
+    reg = _registry(a)
+    if not reg.available:
+        print(_c("warning", "note: upstream definitions not found, so HEARTBEAT and ATTITUDE show as unknown; "
+                 "run `mavforge fetch-definitions` first for the full picture\n"), file=sys.stderr)
+    ins = Inspector(d, reg)
+    inspect_bytes(ins, log, "demo.tlog")
+    print(format_report(ins.summary(), "demo.tlog", _c))
+    if a.save:
+        Path(a.save).write_bytes(log)
+        print(f"\nSaved the log to {a.save}: open it in the studio's Inspect log tab, or run "
+              f"mavforge inspect examples/drone_health.xml {a.save}")
+    else:
+        print(_c("dim", "\nOn your own log: mavforge inspect my_dialect.xml flight.tlog   "
+                 "(--save demo.tlog keeps this one)"))
+
+
 def cmd_inspect(a):
     from .inspector import (InspectError, Inspector, Link, format_decoded, format_report,
                             inspect_file, run_live)
@@ -262,7 +288,8 @@ def cmd_inspect(a):
 
     is_file = Path(a.source).is_file()
     is_device = a.source.startswith("/dev/") or a.source.upper().startswith("COM") and a.source[3:].isdigit()
-    if not is_file and not is_device and ":" not in a.source:
+    is_link = a.source.split(":", 1)[0].lower() in ("udp", "udpin", "udpout", "tcp", "tcpin", "serial")
+    if not is_file and not is_device and not is_link:
         sys.exit(f"error: no such file: {a.source}  (for a live link use udpin:, udpout:, tcp:, tcpin: or serial:)")
     try:
         if is_file:
@@ -646,7 +673,7 @@ def cmd_serve(a):
 
 # Top-level help lists the commands by task, the link problems first.
 COMMAND_GROUPS: list[tuple[str, list[str]]] = [
-    ("Messages not arriving? Start here", ["doctor", "inspect"]),
+    ("Messages not arriving? Start here", ["doctor", "inspect", "demo"]),
     ("Design and check a dialect", ["new", "validate", "check", "diff", "merge", "advise", "suggest-id",
                                     "info", "command", "budget"]),
     ("Frames and signing", ["simulate", "decode", "signing"]),
@@ -748,6 +775,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("decode", help="decode a hex frame using a dialect")
     s.add_argument("file"); s.add_argument("hex"); s.set_defaults(fn=cmd_decode)
+
+    s = sub.add_parser("demo", help="see what inspect finds, on a made-up log (no hardware needed)")
+    s.add_argument("--save", metavar="FILE.tlog", help="also write the made-up log to a file")
+    s.add_argument("--definitions", help=argparse.SUPPRESS)
+    s.set_defaults(fn=cmd_demo)
 
     s = sub.add_parser("inspect", help="decode a live link or a .tlog with a dialect and explain dropped messages",
                        description="Read MAVLink from a telemetry log (.tlog), a raw capture, or a live link, decode it "

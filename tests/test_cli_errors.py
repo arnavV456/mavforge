@@ -87,3 +87,11 @@ def test_inspect_bare_device_is_not_a_missing_file(tmp_path, dev):
     with pytest.raises(SystemExit) as e:
         cli.main(["inspect", str(d), dev, "--duration", "0.1"])
     assert "no such file" not in str(e.value.code)
+
+
+def test_inspect_missing_windows_path(tmp_path):
+    d = tmp_path / "d.xml"
+    cli.main(["new", "d", "--no-include", "-o", str(d)])
+    with pytest.raises(SystemExit) as e:
+        cli.main(["inspect", str(d), r"C:\logs\nope\flight.tlog"])
+    assert "no such file" in str(e.value.code)

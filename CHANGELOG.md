@@ -3,6 +3,10 @@
 ## Unreleased
 
 **New**
+- `mavforge demo`: see what `inspect` finds without hardware. It builds a short made-up
+  log (a companion computer whose DRONE_HEALTH sender is one field rename behind, and a
+  few lost frames) and runs the real inspector on it; `--save` writes the log, which the
+  studio's Inspect log tab also opens.
 - Studio: an **Inspect log** tab. Open a `.tlog` or raw capture and see every message
   decoded with the project's dialect and why each dropped one is dropped: the same report
   as `mavforge inspect`. In the hosted studio the log is read in the browser and never

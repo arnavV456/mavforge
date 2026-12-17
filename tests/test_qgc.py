@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -149,12 +150,14 @@ def test_tall_panel_scrolls_without_warnings(tmp_path):
     render_panel(d, tmp_path / "tall.png", tmp_path, msecs=800)
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="bash scripts for Linux; bash on Windows runners is WSL")
 def test_setup_script_is_valid_bash(kit, tmp_path):
     script = tmp_path / "setup_qgc.sh"
     script.write_text(kit["setup_qgc.sh"])
     subprocess.run(["bash", "-n", str(script)], check=True)
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="bash scripts for Linux; bash on Windows runners is WSL")
 def test_setup_script_end_to_end(tmp_path):
     """Run setup_qgc.sh against a fake QGC checkout and a local stand-in mavlink repo."""
     d = rich_dialect()

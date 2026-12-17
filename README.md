@@ -24,6 +24,7 @@ from one project file, with a web studio and a CLI.
 
 ```bash
 pip install mavforge && mavforge fetch-definitions
+mavforge demo                                     # no hardware: what inspect finds on a made-up log (0.6+)
 mavforge doctor                                   # no heartbeat at all: checks the serial setup, baud rate and both directions
 mavforge inspect my_dialect.xml flight.tlog       # some messages missing: says why each one was dropped
 mavforge inspect my_dialect.xml udpin:0.0.0.0:14550 --show   # the same on a live link
@@ -84,7 +85,7 @@ Turning on signing? See [MAVLink 2 signing on ArduPilot](https://arnavv456.githu
 CLI examples (installed with pip? `mavforge new --example` writes `examples/drone_health.xml` first):
 
 ```bash
-mavforge new --example                               # the example dialect used below
+mavforge new --example                               # the example dialect used below (0.6+)
 mavforge new my_payload --message GAS_SENSOR         # scaffold, picks a free id
 mavforge validate examples/drone_health.xml -v       # exit 1 on errors (CI-friendly)
 mavforge info examples/drone_health.xml              # CRC_EXTRA and wire layout
