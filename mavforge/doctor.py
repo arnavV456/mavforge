@@ -98,6 +98,9 @@ class Host:
             return None
         return r.stdout.strip() == "active"
 
+    def exists(self, dev: str) -> bool:
+        return self.path(dev).exists() or os.path.exists(dev)
+
     def can_open(self, dev: str) -> bool:
         return os.access(self.path(dev), os.R_OK | os.W_OK)
 
@@ -252,6 +255,13 @@ def system_checks(host: Host, ports: list[dict], kind: str, model: str | None) -
     groups = host.user_groups()
     for p in ports:
         dev = p["dev"]
+        if not host.exists(dev):
+            out.append(Check(FAIL, f"{dev} does not exist",
+                             "No device with that name is connected. The name can change when the board is "
+                             "replugged (ttyACM0 becomes ttyACM1).",
+                             "ls /dev/ttyACM* /dev/ttyUSB* /dev/serial/by-id/   (or run `mavforge doctor` with no "
+                             "port to list them)"))
+            continue
         if not host.can_open(dev):
             grp_name = host.device_group(dev)
             if grp_name and grp_name not in groups:
@@ -562,6 +572,7 @@ def run_doctor(source: str | None = None, *, host: Host | None = None, bauds: li
         checks.append(Check(FAIL, "pyserial is not installed", fix="pip install pyserial"))
         return _report(checks, results, model)
     blocked = {c.title.split()[-1] for c in checks if c.status == FAIL and c.title.startswith("No permission")}
+    blocked |= {c.title.split()[0] for c in checks if c.status == FAIL and c.title.endswith(" does not exist")}
     for p in ports:
         if p["dev"] in blocked:
             continue

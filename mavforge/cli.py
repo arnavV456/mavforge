@@ -89,6 +89,8 @@ def cmd_new(a):
     d.messages.append(Message(mid, a.message, "Describe what this message carries.",
                               [Field("time_usec", "uint64_t", "Timestamp (time since system boot).", units="us")]))
     out = Path(a.output or f"{a.name}.xml")
+    if out.exists() and not a.force:
+        sys.exit(f"error: {out} already exists; use --force to overwrite it, or -o to write somewhere else")
     save_dialect(d, out)
     print(f"Created {out} with {a.message} (id {mid}).")
 
@@ -202,10 +204,31 @@ def cmd_simulate(a):
 def cmd_decode(a):
     d = _load(a.file)
     try:
-        res = decode(bytes.fromhex(a.hex.replace(" ", "")), {m.id: m for m in d.messages})
+        raw = bytes.fromhex(a.hex.replace(" ", ""))
+        res = decode(raw, {m.id: m for m in d.messages})
     except (ValueError, DecodeError) as e:
         sys.exit(f"error: {e}")
+    if res.get("known") and not res.get("crc_ok"):
+        from .inspector import _frame_at
+        frame, _ = _frame_at(raw, 0)
+        extras = frame.matching_extras() if frame else []
+        res["sender_crc_extra"] = extras
     print(json.dumps(res, indent=2))
+    if res.get("known") and not res.get("crc_ok"):
+        theirs = res.get("sender_crc_extra", [])
+        head = (f"checksum mismatch: a receiver using this dialect would drop this frame.\n"
+                f"  {res['name']}: your CRC_EXTRA is {res['crc_extra']}")
+        if theirs:
+            msg = (f"{head}; the sender's checksum fits CRC_EXTRA {', '.join(map(str, theirs))}.\n"
+                   f"  Either the frame is damaged, or the sender was built from a different definition of "
+                   f"{res['name']}\n  (a renamed, retyped, resized or reordered field). "
+                   f"`mavforge inspect` on a log checks every frame and your git history.")
+        else:
+            msg = f"{head}, and no CRC_EXTRA fits the sender's checksum, so the frame is damaged."
+        print(_c("warning", msg), file=sys.stderr)
+    elif not res.get("known"):
+        print(_c("warning", f"message id {res.get('msgid')} is not in this dialect, so the checksum cannot be checked."),
+              file=sys.stderr)
 
 
 def cmd_inspect(a):
@@ -228,6 +251,8 @@ def cmd_inspect(a):
             print(format_decoded(dec), flush=True)
 
     is_file = Path(a.source).is_file()
+    if not is_file and ":" not in a.source:
+        sys.exit(f"error: no such file: {a.source}  (for a live link use udpin:, udpout:, tcp:, tcpin: or serial:)")
     try:
         if is_file:
             kind = inspect_file(ins, a.source, printer)
@@ -665,7 +690,7 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("new", help="scaffold a dialect with one message")
     s.add_argument("name"); s.add_argument("--message", default="MY_MESSAGE"); s.add_argument("--id", type=int)
     s.add_argument("--include", default="common.xml"); s.add_argument("--no-include", action="store_true")
-    s.add_argument("-o", "--output")
+    s.add_argument("-o", "--output"); s.add_argument("--force", action="store_true", help="overwrite an existing file")
     s.set_defaults(fn=cmd_new)
 
     s = sub.add_parser("validate", help="check a dialect for errors and conflicts")

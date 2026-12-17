@@ -16,6 +16,16 @@
   waiting for a node ID with no allocator, restarts, duplicate node IDs, damaged transfers,
   a silent bus (with the usual causes) and a port that speaks MAVLink instead. Checked
   against libcanard's own frames and against ArduCopter and AP_Periph in SITL.
+- `mavforge decode` explains a frame with a bad checksum: a receiver using your dialect
+  would drop it, and the CRC_EXTRA the sender's checksum fits (from that one frame), or
+  that no CRC_EXTRA fits, so the frame is damaged. The JSON gains `sender_crc_extra`.
+
+**Fixed**
+- `mavforge new` no longer overwrites an existing file; `--force` does.
+- `mavforge doctor /dev/ttyACM1` on a port that does not exist said "No permission to open";
+  it now says the device does not exist and how to list the ports.
+- `mavforge inspect` on a log file that does not exist said it didn't know how to open it;
+  it now says there is no such file.
 
 ## 0.5.1 (2026-12-15)
 
