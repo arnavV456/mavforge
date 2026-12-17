@@ -186,7 +186,7 @@ fixes it.
   generated from `cli.build_parser()`.
 - **Tutorials**: `docs/tutorials/*.md`.
 - `sitemap.xml`.
-- **Link previews**: `social_tags()` adds Open Graph and Twitter tags to every page from its
+- **Link previews and canonical links**: `social_tags()` adds a canonical link, plus Open Graph and Twitter tags, to every page from its
   `<title>` and description, with absolute URLs and `og.png` (the repository's social preview
   image, `site/landing/og.png`). Give each new page a `<meta name="description">`.
 

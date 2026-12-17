@@ -334,8 +334,9 @@ OG_IMAGE = "og.png"  # 1280x640, the same picture as the repository's social pre
 
 
 def social_tags(out: Path) -> None:
-    """Link-preview tags (Open Graph, Twitter) on every page, built from its <title> and
-    description, with absolute URLs: LinkedIn, Slack and others ignore relative ones."""
+    """Link-preview tags (Open Graph, Twitter) and a canonical link on every page, built from
+    its <title> and description, with absolute URLs: LinkedIn, Slack and others ignore
+    relative ones, and the canonical link tells search engines the page's one address."""
     for page in sorted(out.rglob("*.html")):
         rel = page.relative_to(out).as_posix()
         if page.name.startswith("google") or "/pyodide/" in f"/{rel}":
@@ -357,6 +358,8 @@ def social_tags(out: Path) -> None:
         if desc:
             tags.insert(3, ("property", "og:description", desc.group(1)))
         block = "".join(f'<meta {k}="{n}" content="{v}">\n' for k, n, v in tags)
+        if 'rel="canonical"' not in html:
+            block = f'<link rel="canonical" href="{page_url(rel)}">\n' + block
         page.write_text(html.replace("</head>", block + "</head>", 1))
 
 
