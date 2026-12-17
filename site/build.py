@@ -40,6 +40,11 @@ def python_bundle(dest: Path, definitions: Path) -> None:
             z.write(x, f"definitions/{x.name}")
 
 
+STUDIO_DESCRIPTION = ('<meta name="description" content="Design and check custom MAVLink messages, '
+                      'simulate packets and find out why messages are dropped from a telemetry log, '
+                      'all in your browser. Nothing is uploaded.">')
+
+
 def studio(out: Path, definitions: Path, pyodide: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
     web = ROOT / "mavforge" / "web"
@@ -53,6 +58,7 @@ def studio(out: Path, definitions: Path, pyodide: Path) -> None:
                         '<script src="./browser.js"></script>\n'
                         '<script src="./app.js"></script>')
     html = re.sub(r"<title>(.*?)</title>", r"<title>\1 (in your browser)</title>", html, count=1)
+    html = html.replace("</title>", "</title>\n" + STUDIO_DESCRIPTION, 1)
     (out / "index.html").write_text(html)
     python_bundle(out / "mavforge-py.zip", definitions)
     (out / "pyodide").mkdir(exist_ok=True)
@@ -308,15 +314,49 @@ def docs(out: Path) -> None:
 SITE_URL = "https://arnavv456.github.io/mavforge/"
 
 
+def page_url(rel: str) -> str:
+    """Public URL of a page, given its path in the built site ("docs/index.html" -> ".../docs/")."""
+    return SITE_URL + ("" if rel == "index.html" else rel[:-len("index.html")] if rel.endswith("/index.html") else rel)
+
+
 def sitemap(out: Path) -> None:
     """sitemap.xml listing every page, so search engines find the docs and tutorials."""
     pages = sorted(p.relative_to(out).as_posix() for p in out.rglob("*.html") if "studio" not in p.parts and not p.name.startswith("google"))
-    urls = [SITE_URL + ("" if p == "index.html" else p[:-len("index.html")] if p.endswith("/index.html") else p)
-            for p in pages]
+    urls = [page_url(p) for p in pages]
     body = "".join(f"  <url><loc>{u}</loc></url>\n" for u in urls)
     (out / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n'
                                      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
                                      f"{body}</urlset>\n")
+
+
+OG_IMAGE = "og.png"  # 1280x640, the same picture as the repository's social preview
+
+
+def social_tags(out: Path) -> None:
+    """Link-preview tags (Open Graph, Twitter) on every page, built from its <title> and
+    description, with absolute URLs: LinkedIn, Slack and others ignore relative ones."""
+    for page in sorted(out.rglob("*.html")):
+        rel = page.relative_to(out).as_posix()
+        if page.name.startswith("google") or "/pyodide/" in f"/{rel}":
+            continue
+        html = page.read_text()
+        title = re.search(r"<title>(.*?)</title>", html, re.S)
+        desc = re.search(r'<meta name="description" content="([^"]*)">', html)
+        if not title or "</head>" not in html:
+            continue
+        html = re.sub(r'\n?<meta (?:property="og:|name="twitter:)[^>]*>', "", html)
+        tags = [("property", "og:type", "website"),
+                ("property", "og:site_name", "MAVForge"),
+                ("property", "og:title", title.group(1).strip()),
+                ("property", "og:url", page_url(rel)),
+                ("property", "og:image", SITE_URL + OG_IMAGE),
+                ("property", "og:image:width", "1280"),
+                ("property", "og:image:height", "640"),
+                ("name", "twitter:card", "summary_large_image")]
+        if desc:
+            tags.insert(3, ("property", "og:description", desc.group(1)))
+        block = "".join(f'<meta {k}="{n}" content="{v}">\n' for k, n, v in tags)
+        page.write_text(html.replace("</head>", block + "</head>", 1))
 
 
 def main() -> None:
@@ -335,6 +375,7 @@ def main() -> None:
     tutorials(out)
     docs(out)
     sitemap(out)
+    social_tags(out)
     for img in ("qgc-panel.png",):
         shutil.copy(ROOT / "docs" / img, out / img)
     (out / ".nojekyll").write_text("")
