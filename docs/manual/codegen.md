@@ -14,6 +14,11 @@ calls `sys.exit()`; MAVForge catches that and reports the error instead of exiti
 Validate first: the `TEXT_*` checks catch descriptions that would make mavgen write
 broken source.
 
+On macOS the C++11 headers mavgen writes do not compile as they are: `msgmap.hpp` calls
+`htole16`, `htole32` and `htole64` from Linux's `<endian.h>`, which macOS does not have
+(seen with Apple clang on GitHub's macos-15 runner). Linux and the C headers are not
+affected.
+
 Rust is not a mavgen target; [rust-mavlink](https://github.com/mavlink/rust-mavlink)
 reads the dialect XML directly.
 
@@ -35,6 +40,11 @@ mavforge simulate my_dialect.xml MY_MESSAGE --sample --set field=1.5 -v   # MAVL
 mavforge simulate my_dialect.xml MY_MESSAGE --sample --v1                  # MAVLink 1
 mavforge decode my_dialect.xml "FD 1F 00 ..."
 ```
+
+When a frame's checksum does not match your dialect, `decode` says so and gives the
+CRC_EXTRA the sender used, solved from that one frame: a different number means the
+sender was built from a different definition of the message. `mavforge inspect` does the
+same for a whole log and finds the commit the sender matches.
 
 MAVLink 2 frames have trailing zero bytes trimmed from the payload, as the C library
 does. MAVLink 1 frames leave out extension fields, which matches the C library; pymavlink
