@@ -10,6 +10,7 @@ nothing in the text may execute or escape its comment or string.
 import json
 import os
 import shutil
+import sys
 import subprocess
 import zipfile
 import io
@@ -91,6 +92,8 @@ def test_c(bundle, tmp_path):
 
 
 @pytest.mark.skipif(not shutil.which("g++"), reason="g++ not installed")
+@pytest.mark.skipif(sys.platform == "darwin",
+                    reason="mavgen's C++11 headers use htole16/htole32 from <endian.h>, which macOS lacks")
 def test_cpp11(bundle, tmp_path):
     (tmp_path / "t.cpp").write_text('#include "hostile/hostile.hpp"\nint main(){mavlink::hostile::msg::HOSTILE_MSG m; (void)m; return 0;}\n')
     run(["g++", "-std=c++11", "-fsyntax-only", "-I", str(bundle / "generated/cpp11"), str(tmp_path / "t.cpp")])

@@ -2,11 +2,16 @@
 fake flight controller on a pseudo-terminal."""
 
 import os
-import pty
 import struct
+import sys
 import threading
 import time
-import tty
+
+try:  # the fake flight controller needs a pseudo-terminal (not on Windows)
+    import pty
+    import tty
+except ImportError:
+    pty = tty = None
 
 import pytest
 
@@ -159,6 +164,8 @@ class FakeFC(threading.Thread):
 
 @pytest.fixture
 def fc(request):
+    if pty is None:
+        pytest.skip("needs a pseudo-terminal (pty), which Windows lacks")
     f = FakeFC(request.param)
     f.start()
     yield f
