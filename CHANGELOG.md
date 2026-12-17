@@ -24,6 +24,10 @@
   (`examples/drone_health.xml`), so its commands work after `pip install`.
 
 **Fixed**
+- `mavforge inspect` on a long log used about ten times the file's size in memory (580 MB
+  for a 54 MB, 1.1 million-frame .tlog); frames now go to the report as they are read
+  (84 MB for the same log). The report is unchanged. The studio's Inspect log tab gains
+  the same.
 - `mavforge new` no longer overwrites an existing file; `--force` does.
 - `mavforge doctor /dev/ttyACM1` on a port that does not exist said "No permission to open";
   it now says the device does not exist and how to list the ports.

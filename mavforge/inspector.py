@@ -270,22 +270,29 @@ def detect_file_kind(head: bytes) -> str:
 
 def read_tlog(data: bytes, known: dict[int, int]) -> tuple[list[RawFrame], int]:
     """Frames of a .tlog: each is preceded by an 8-byte big-endian µs timestamp."""
+    noise = [0]
+    frames = list(_iter_tlog(data, known, noise))
+    return frames, noise[0]
+
+
+def _iter_tlog(data: bytes, known: dict[int, int], noise: list[int]) -> Iterator[RawFrame]:
+    """read_tlog one frame at a time (a long log never sits in memory as frames);
+    the count of bytes that were not frames is left in noise[0] at the end."""
     reader = FrameReader(known)
-    frames: list[RawFrame] = []
-    i, n, noise = 0, len(data), 0
+    i, n, bad = 0, len(data), 0
     # (a tlog holds only frames; noise here means a damaged file)
     while i + 8 < n:
-        ts = struct.unpack(">Q", data[i:i + 8])[0]
+        ts = struct.unpack_from(">Q", data, i)[0]
         if data[i + 8] in (STX_V1, STX_V2) and _TS_MIN <= ts <= _TS_MAX:
             fr, end = _frame_at(data, i + 8)
             if fr is not None and (reader._plausible(fr) or end == n or end + 8 < n and data[end + 8] in (STX_V1, STX_V2)):
                 fr.t = ts / 1e6
-                frames.append(fr)
+                yield fr
                 i = end
                 continue
-        noise += 1
+        bad += 1
         i += 1
-    return frames, noise + (n - i if i < n else 0)
+    noise[0] = bad + (n - i if i < n else 0)
 
 
 def _read(path: str | Path, known: dict[int, int]) -> tuple[list[RawFrame], int, bytes, str]:
@@ -314,24 +321,37 @@ def read_file(path: str | Path, known: dict[int, int]) -> tuple[list[RawFrame], 
 def inspect_file(inspector: "Inspector", path: str | Path,
                  on_decoded: Callable[[dict], None] | None = None) -> str:
     """Feed a whole file to ``inspector``; returns its kind."""
-    return _feed(inspector, *_read(path, inspector.known_extras), on_decoded)
+    p = Path(path)
+    return inspect_bytes(inspector, p.read_bytes(), str(p), on_decoded)
 
 
 def inspect_bytes(inspector: "Inspector", data: bytes, label: str = "the log",
                   on_decoded: Callable[[dict], None] | None = None) -> str:
-    """Feed a .tlog or raw capture held in memory (the studio's upload); returns its kind."""
-    return _feed(inspector, *_parse(data, inspector.known_extras, label), on_decoded)
+    """Feed a .tlog or raw capture held in memory (the studio's upload); returns its kind.
+
+    Frames go to the inspector as they are parsed, so memory stays near the file's size."""
+    if not data:
+        raise InspectError(f"{label} is empty")
+    kind = detect_file_kind(data[:16])
+    if kind == "tlog":
+        noise = [0]
+        _feed(inspector, _iter_tlog(data, inspector.known_extras, noise), on_decoded)
+        inspector.noise += noise[0]
+        inspector.noise_sample = b""
+    else:
+        reader = FrameReader(inspector.known_extras)
+        _feed(inspector, reader.feed(data, final=True), on_decoded)
+        inspector.noise += reader.noise
+        inspector.noise_sample = bytes(reader.noise_sample)
+    return kind
 
 
-def _feed(inspector: "Inspector", frames: list[RawFrame], noise: int, sample: bytes, kind: str,
-          on_decoded: Callable[[dict], None] | None) -> str:
-    inspector.noise += noise
-    inspector.noise_sample = sample
+def _feed(inspector: "Inspector", frames: Iterable[RawFrame],
+          on_decoded: Callable[[dict], None] | None) -> None:
     for fr in frames:
         dec = inspector.add(fr)
         if dec and on_decoded:
             on_decoded(dec)
-    return kind
 
 
 def heartbeat_frame(seq: int = 0, sysid: int = 255, compid: int = 190) -> bytes:
