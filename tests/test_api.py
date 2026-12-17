@@ -61,3 +61,10 @@ def test_command_routes(registry):
                 {"command": "MF_SET_GAIN", "params": {"9": 1}}):
         with pytest.raises(ApiError):
             dispatch(registry, "POST", "command", {}, {"dialect": d, **bad})
+
+
+def test_inspect_demo(registry):
+    rep = dispatch(registry, "POST", "inspect_demo", {}, {})
+    row = next(m for m in rep["messages"] if m["name"] == "DRONE_HEALTH")
+    assert row["status"] == "crc-mismatch" and row["frames"] == 40
+    assert rep["report"].startswith("demo.tlog (made up): ")

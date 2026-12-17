@@ -63,3 +63,5 @@ check(ins.kind === "tlog" && ins.frames === 10 && ins.findings.length === 0, "in
 const bad = Buffer.from(sim.hex.replace(/\s+/g, ""), "hex"); bad[bad.length - 1] ^= 0xff;
 const insBad = json(api("POST", "inspect", { dialect, filename: "t.tlog", log: tlog(bad.toString("hex"), 10) }));
 check(insBad.messages[0].status !== "ok" && insBad.findings.length > 0, "explains frames that would be dropped");
+const demo = json(api("POST", "inspect_demo", {}));
+check(demo.messages.some((m) => m.name === "DRONE_HEALTH" && m.status === "crc-mismatch"), "demo log shows a definition mismatch");

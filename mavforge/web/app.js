@@ -24,6 +24,8 @@ const EXAMPLE = {
       { name: "motor_temp", type: "float", units: "degC", description: "Hottest motor temperature." },
       { name: "vibration", type: "float", units: "m/s/s", description: "Vibration level (RMS acceleration)." },
       { name: "state", type: "uint8_t", enum: "HEALTH_STATE", description: "Overall health state." },
+      { name: "note", type: "char[16]", description: "Free-text status note." },
+      { name: "flight_count", type: "uint16_t", extension: true, description: "Number of flights on this airframe." },
     ],
   }],
 };
@@ -702,21 +704,33 @@ function b64(buf) {
 }
 
 async function runInspect(file) {
+  await showInspect(file.name, async () =>
+    api("/api/inspect", { dialect: state.project, filename: file.name, log: b64(await file.arrayBuffer()) }));
+}
+
+async function runInspectDemo() {
+  await showInspect("demo.tlog", () => api("/api/inspect_demo", {}),
+    "A made-up 20 s log, inspected with the example dialect (not this project): a companion computer "
+    + "sends DRONE_HEALTH built from an older definition, in which the field 'vibration' was called 'vibe'.");
+}
+
+async function showInspect(name, call, note) {
   const err = $("#ins-error"); err.hidden = true;
-  $("#ins-name").textContent = `${file.name}: reading…`;
+  $("#ins-name").textContent = `${name}: reading…`;
   $("#ins-out").replaceChildren();
   let r;
   try {
-    r = await api("/api/inspect", { dialect: state.project, filename: file.name, log: b64(await file.arrayBuffer()) });
+    r = await call();
   } catch (e) {
-    err.textContent = e.message; err.hidden = false; $("#ins-name").textContent = file.name; return;
+    err.textContent = e.message; err.hidden = false; $("#ins-name").textContent = name; return;
   }
   state.inspectReport = r.report;
   const dur = r.duration_s ? `, ${r.duration_s.toFixed(1)} s` : "";
-  $("#ins-name").textContent = `${file.name} (${r.kind}): ${r.frames} frames${dur}`;
+  $("#ins-name").textContent = `${name} (${r.kind}): ${r.frames} frames${dur}`;
   const sev = { drop: "error", warn: "warning", info: "info" };
   const dropped = r.messages.filter((m) => m.status !== "ok").length;
   $("#ins-out").replaceChildren(
+    ...(note ? [h("p", { class: "muted" }, note)] : []),
     r.findings.length
       ? h("ul", { class: "problems" }, ...r.findings.map((f) => h("li", { class: sev[f.severity] || "info" },
         h("div", { class: "code" }, f.code), h("div", {}, f.message))))
@@ -838,6 +852,7 @@ function bind() {
   $("#merge-run").addEventListener("click", runMerge);
   $("#gen-run").addEventListener("click", runGenerate);
   $("#ins-pick").addEventListener("click", () => $("#ins-file").click());
+  $("#ins-demo").addEventListener("click", runInspectDemo);
   $("#ins-file").addEventListener("change", (e) => { if (e.target.files[0]) runInspect(e.target.files[0]); e.target.value = ""; });
   $("#bud-add").addEventListener("click", () => { budgetRows().push({ message: "", rate_hz: 1 }); renderBudget(); });
   $("#bud-run").addEventListener("click", runBudget);

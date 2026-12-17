@@ -280,6 +280,19 @@ def inspect_(registry: Registry, query: dict, body: dict) -> dict:
     return rep
 
 
+def inspect_demo_(registry: Registry, query: dict, body: dict) -> dict:
+    """`mavforge demo` for the studio: the made-up log, inspected with the example dialect."""
+    from .demo import build_log, example_dialect_text
+    from .inspector import Inspector, format_report, inspect_bytes
+    d = parse_dialect_string(example_dialect_text(), "drone_health")
+    ins = Inspector(d, registry)
+    kind = inspect_bytes(ins, build_log(), "demo.tlog")
+    rep = ins.summary()
+    rep["kind"] = kind
+    rep["report"] = format_report(rep, "demo.tlog (made up)")
+    return rep
+
+
 def commands_(registry: Registry, query: dict, body: dict) -> list:
     from .command import commands, describe
     return [describe(c) for c in commands(_dialect(body), registry)]
@@ -319,6 +332,7 @@ ROUTES: dict[tuple[str, str], Callable[[Registry, dict, dict], Any]] = {
     ("POST", "generate"): generate,
     ("POST", "budget"): budget_,
     ("POST", "inspect"): inspect_,
+    ("POST", "inspect_demo"): inspect_demo_,
     ("POST", "commands"): commands_,
     ("POST", "command"): command_,
 }
