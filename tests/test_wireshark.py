@@ -39,7 +39,7 @@ def test_dissector_checks_checksums(example, registry):
     assert lua.count("mavforge_check_crc(") == 2  # defined once, called once
     assert "local frame_start = offset" in lua
     assert f"[43100] = {crc_extra(example.messages[0])}," in lua
-    assert "PI_MALFORMED" not in lua  # mavgen's own unknown-ID item is replaced
+    assert "\"Unknown message type\")" not in lua  # mavgen's own unknown-ID item is replaced
     assert '[180] = "CAMERA_FEEDBACK in ardupilotmega.xml' in lua
 
 
