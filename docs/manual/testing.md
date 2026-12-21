@@ -40,7 +40,8 @@ against itself:
   are copied from its source.
 - The Wireshark dissector is loaded into real `tshark`, which must decode
   MAVForge-encoded frames field by field (units, enum names, text) on the
-  configured port only.
+  configured port only, and must mark a frame from a sender one field rename
+  behind, a damaged frame and an unknown message ID.
 - Every integration is built for every dialect published upstream (ASLUAV, cubepilot,
   storm32, uAvionix, ardupilotmega, ... 13 in all): the QGC and MAVSDK C++ compile with
   `-Werror`, the ArduPilot and Wireshark Lua parse, and the Mission Planner plugin compiles.

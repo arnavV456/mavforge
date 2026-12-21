@@ -97,7 +97,7 @@ From the bottom up. Each layer imports only from the layers below it.
 | `integrations/qgc.py` | QGroundControl custom-build overlay: a FactGroup per message, a `QGCCorePlugin` subclass, a QML Fly View panel, and `setup_qgc.sh` |
 | `integrations/mavsdk.py` | Typed C++ over MAVSDK's `MavlinkDirect` (runtime XML, no MAVSDK rebuild; needs MAVSDK 4.4 or later) |
 | `integrations/px4.py` | uORB `.msg`, a `MavlinkStream` class, a receiver handler and a step-by-step guide |
-| `integrations/wireshark.py` | Runs mavgen's WLua target and rebinds the dissector to the project's ports |
+| `integrations/wireshark.py` | Runs mavgen's WLua target, rebinds the dissector to the project's ports, and inserts a checksum check (CRC_EXTRA table, X.25, expert items) into mavgen's Lua; if mavgen's layout changes, the check is left out and `test_dissector_checks_checksums` fails |
 
 ### 6. Front ends
 

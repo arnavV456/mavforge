@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+**New**
+- The Wireshark dissector checks every frame's checksum against the dialect's CRC_EXTRA
+  (mavgen's dissector only shows it). Frames are marked Good or Bad; a bad frame names the
+  CRC_EXTRA the sender's definition has, or says the frame was damaged, and an unknown
+  message ID names the upstream dialect that defines it. Filter with
+  `mavlink_proto.crc_bad` and `mavlink_proto.unknown_msgid`.
+
 ## 0.6.0 (2026-12-17)
 
 **New**

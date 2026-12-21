@@ -224,6 +224,12 @@ includes) and rebinds the dissector to your ports (`--udp-port`, `--tcp-port`,
 repeatable). Load it with `wireshark -X lua_script:my_dialect.lua` or copy it
 into Wireshark's plugins folder; the generated README has the paths.
 
+The dissector also checks every frame's checksum against the dialect's CRC_EXTRA, which
+mavgen's dissector does not. A frame from a sender whose copy of the dialect differs is
+marked Bad, with the CRC_EXTRA the sender used, so you can see on the wire what a
+receiver would silently drop. Filter with `mavlink_proto.crc_bad` or
+`mavlink_proto.unknown_msgid`.
+
 ## No heartbeat? `mavforge doctor`
 
 Wired a Raspberry Pi, a Jetson or a telemetry radio to a flight controller and nothing
@@ -457,7 +463,8 @@ against itself:
   are copied from its source.
 - The Wireshark dissector is loaded into real `tshark`, which must decode
   MAVForge-encoded frames field by field (units, enum names, text) on the
-  configured port only.
+  configured port only, and must mark a frame from a sender one field rename
+  behind, a damaged frame and an unknown message ID.
 - Every integration is built for every dialect published upstream (ASLUAV, cubepilot,
   storm32, uAvionix, ardupilotmega, ... 13 in all): the QGC and MAVSDK C++ compile with
   `-Werror`, the ArduPilot and Wireshark Lua parse, and the Mission Planner plugin compiles.
