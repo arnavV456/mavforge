@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0 (2026-12-21)
 
 **New**
 - The Wireshark dissector checks every frame's checksum against the dialect's CRC_EXTRA
