@@ -75,7 +75,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: {fetch-depth: 0}
-      - uses: arnavV456/mavforge@v0.6.0
+      - uses: arnavV456/mavforge@v0.7.0
         with:
           paths: message_definitions
 ```
