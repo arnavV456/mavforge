@@ -130,11 +130,16 @@ local function fmt(v)
     return tostring(v)
 end
 
--- Send on every MAVLink channel; send_chan returns nil past the last one.
+-- Send on every MAVLink channel. send_chan returns nil for a channel with no port,
+-- and raises an error past the board's last channel (it has 5, 8 or 16). Channel 0
+-- always exists, so it is sent without pcall: an error there is a real one, such as
+-- firmware built without the dialect.
 local function send_all(name, fields)
     local msgid, payload = mavlink_msgs.encode(name, fields)
-    for chan = 0, 15 do
-        if mavlink:send_chan(chan, msgid, payload) == nil then break end
+    if mavlink:send_chan(0, msgid, payload) == nil then return end
+    for chan = 1, 15 do
+        local ok, sent = pcall(mavlink.send_chan, mavlink, chan, msgid, payload)
+        if not ok or sent == nil then break end
     end
 end
 """)

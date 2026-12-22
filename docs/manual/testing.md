@@ -19,7 +19,9 @@ against itself:
   `MAV_CMD` goes out through `send_command` and comes back acknowledged. This runs
   locally, not in CI (building MAVSDK takes about 10 minutes).
 - ArduPilot: the Lua message modules equal mavgen's Lua output for every message in
-  `all.xml`, and pack the same bytes as MAVForge's encoder. With `ARDUPILOT_DIR`
+  `all.xml`, and pack the same bytes as MAVForge's encoder. The example script runs
+  against a stand-in for ArduPilot's `send_chan` with 5, 8 and 16 channels, and keeps
+  sending on every channel that has a port. With `ARDUPILOT_DIR`
   pointing at a SITL build that includes `tests/fixtures/mf_test.xml`, an end-to-end
   test boots ArduCopter SITL with the generated script and checks that its message
   reaches the ground station, a GCS message reaches the script, and a custom

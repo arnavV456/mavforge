@@ -98,6 +98,61 @@ io.write((string.gsub(string.pack(fmt, table.unpack(vals)), ".", function(c) ret
     assert out.stdout == expected.hex()
 
 
+def _lua_has_integers() -> bool:
+    """ArduPilot runs Lua 5.3; the example uses math.type, which 5.1 and 5.2 lack."""
+    return LUA is not None and subprocess.run([LUA, "-e", "assert(math.type)"], capture_output=True).returncode == 0
+
+
+# A stand-in for ArduPilot's bindings. send_chan follows lua_mavlink_send_chan in
+# AP_Scripting/lua_bindings.cpp: range check, then nil without a port, then the message ID.
+RUN_EXAMPLE = r'''
+local script, buffers, ports, known = arg[1], tonumber(arg[2]), tonumber(arg[3]), arg[4] == "known"
+package.preload["MAVLink/mavlink_msgs"] = function()
+    return { get_msgid = function() return 76 end, encode = function() return 1, "payload" end }
+end
+local sent, now = {}, 0
+mavlink = {
+    init = function() end, register_rx_msgid = function() end, block_command = function() end,
+    receive_chan = function() end,
+    send_chan = function(self, chan, msgid, payload)
+        assert(self == mavlink and payload == "payload")
+        if chan < 0 or chan > buffers - 1 then error("bad argument #2 to 'send_chan' (out of range)") end
+        if chan >= ports then return end
+        if not known then error("Unknown MAVLink message ID (" .. msgid .. ")") end
+        sent[#sent + 1] = chan
+        return chan ~= 1  -- false: no room on that channel just now; the others must still be tried
+    end,
+}
+gcs = { send_text = function() end }
+millis = function() return { toint = function() now = now + 1000; return now end } end
+local update = dofile(script)
+update()
+print(table.concat(sent, " "))
+'''
+
+
+def _run_example(tmp_path, buffers: int, ports: int, known: bool = True):
+    (tmp_path / "example.lua").write_text(ardupilot.example_script(dialect()))
+    (tmp_path / "run.lua").write_text(RUN_EXAMPLE)
+    return subprocess.run([LUA, str(tmp_path / "run.lua"), str(tmp_path / "example.lua"), str(buffers), str(ports),
+                           "known" if known else "unknown"], capture_output=True, text=True)
+
+
+@pytest.mark.skipif(not _lua_has_integers(), reason="Lua 5.3 or later not installed")
+@pytest.mark.parametrize("buffers, ports", [(5, 5), (8, 8), (16, 16), (5, 3), (16, 3), (5, 1), (5, 0)])
+def test_example_sends_on_every_channel_and_keeps_running(tmp_path, buffers, ports):
+    """MAVLINK_COMM_NUM_BUFFERS is 5, 8 or 16; send_chan raises above it, even with every channel in use."""
+    r = _run_example(tmp_path, buffers, ports)
+    assert r.returncode == 0, r.stderr
+    assert r.stdout.split() == [str(c) for c in range(ports)] * 2  # two update() calls
+
+
+@pytest.mark.skipif(not _lua_has_integers(), reason="Lua 5.3 or later not installed")
+def test_example_still_reports_a_message_the_firmware_lacks(tmp_path):
+    r = _run_example(tmp_path, 5, 5, known=False)
+    assert r.returncode != 0 and "Unknown MAVLink message ID" in r.stderr
+
+
 @pytest.mark.skipif(not shutil.which("luac5.4") and not shutil.which("luac"), reason="luac not installed")
 def test_example_script_is_valid_lua(tmp_path):
     f = tmp_path / "x.lua"

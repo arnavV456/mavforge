@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.1 (2026-12-22)
+
+**Fixed**
+- ArduPilot kit: the example Lua script no longer stops with an error on a board where every
+  MAVLink channel has a port. ArduPilot raises an error for a channel number the board
+  doesn't have (boards have 5 or 8, SITL 16), and the script tried up to 16. If you generated
+  a kit earlier, generate it again or replace `send_all()`.
+
 ## 0.7.0 (2026-12-21)
 
 **New**
