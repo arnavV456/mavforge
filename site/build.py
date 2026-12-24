@@ -95,7 +95,8 @@ ARTICLE = """<!doctype html>
   <p>MAVForge is open source under the Apache-2.0 license.
     <a href="https://github.com/arnavV456/mavforge">Source</a> &middot;
     <a href="https://github.com/arnavV456/mavforge/edit/main/{source}">Edit this page</a> &middot;
-    <a href="https://buymeacoffee.com/arnavv456">Support the project</a></p>
+    <a href="https://buymeacoffee.com/arnavv456">Support the project</a> &middot;
+    Made by <a href="https://arnavv456.github.io/portfolio/">Arnav Verma</a>.</p>
 </footer>
 </body>
 </html>
@@ -177,7 +178,8 @@ DOC = """<!doctype html>
   <p>MAVForge {version} is open source under the Apache-2.0 license.
     <a href="https://github.com/arnavV456/mavforge">Source</a> &middot;
     <a href="https://github.com/arnavV456/mavforge/edit/main/{source}">Edit this page</a> &middot;
-    <a href="https://github.com/arnavV456/mavforge/issues/new/choose">Report a problem</a></p>
+    <a href="https://github.com/arnavV456/mavforge/issues/new/choose">Report a problem</a> &middot;
+    Made by <a href="https://arnavv456.github.io/portfolio/">Arnav Verma</a>.</p>
 </footer>
 <script src="search.js" defer></script>
 </body>
